@@ -1,0 +1,149 @@
+import SwiftUI
+import UsageCore
+import WidgetKit
+
+struct BoardWidgetView: View {
+  enum Content {
+    case board(Board)
+    case notSavedYet
+    case unreadable(String)
+  }
+
+  let content: Content
+  let family: WidgetFamily
+  /// The timeline entry's date, so a window drawn after its reset shows "—".
+  let now: Date
+
+  var body: some View {
+    switch content {
+    case .notSavedYet:
+      Message(text: "Open \(appName) and add an account.")
+    case .unreadable(let reason):
+      Message(text: reason)
+    case .board(let board) where board.accounts.isEmpty:
+      Message(text: "No accounts yet. Add one from the \(appName) menu.")
+    case .board(let board) where family == .systemMedium:
+      DialStrip(board: board, now: now)
+    case .board(let board) where family == .systemExtraLarge:
+      DialBoard(board: board, now: now, maxPerRow: 3, sideBySide: true)
+    case .board(let board):
+      DialBoard(board: board, now: now, maxPerRow: 3)
+    }
+  }
+}
+
+private struct Message: View {
+  let text: String
+
+  var body: some View {
+    Text(text)
+      .font(.callout)
+      .foregroundStyle(.secondary)
+      .multilineTextAlignment(.center)
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+  }
+}
+
+/// Every account's dial in balanced rows, sized to fill the widget: as large as the widest row
+/// allows across, and the rows allow down. Side by side, each provider's section is a column of
+/// the one row, for a widget wider than it is tall.
+private struct DialBoard: View {
+  let board: Board
+  let now: Date
+  let maxPerRow: Int
+  var sideBySide = false
+
+  /// Below this a dial's subdials and their times no longer fit inside the bezel, so it draws
+  /// in its compact form.
+  private static let fullDialMinimum: CGFloat = 88
+  private static let captionHeight: CGFloat = 12
+  private static let footerHeight: CGFloat = 12
+  private static let spacing: CGFloat = 6
+
+  var body: some View {
+    GeometryReader { geometry in
+      let groups = providerGroups(board)
+      let diameter = Self.diameter(
+        for: groups.map(\.statuses.count), maxPerRow: maxPerRow, sideBySide: sideBySide,
+        in: geometry.size)
+      VStack(alignment: .leading, spacing: Self.spacing) {
+        let sections = ForEach(groups, id: \.provider) { group in
+          ProviderDials(
+            provider: group.provider, statuses: group.statuses, maxPerRow: maxPerRow,
+            spacing: Self.spacing
+          ) { status, _ in
+            DialCell(
+              status: status, name: board.displayName(of: status), now: now, diameter: diameter,
+              compact: diameter < Self.fullDialMinimum)
+          }
+        }
+        Spacer(minLength: 0)
+        if sideBySide {
+          HStack(alignment: .top, spacing: Self.spacing * 3) { sections }
+            .frame(maxWidth: .infinity)
+        } else {
+          sections
+        }
+        Spacer(minLength: 0)
+        if let updatedAt = board.updatedAt {
+          UpdatedText(updatedAt: updatedAt)
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+            .frame(height: Self.footerHeight)
+        }
+      }
+    }
+  }
+
+  /// A row is a cell, `DialCell.widthRatio` of the dial across, plus the name lines beneath.
+  static func diameter(for counts: [Int], maxPerRow: Int, sideBySide: Bool, in size: CGSize)
+    -> CGFloat
+  {
+    let rows = counts.map { BalancedRows.lengths(count: $0, maxPerRow: maxPerRow) }
+    let widths = rows.compactMap(\.first)
+    let widest = CGFloat(sideBySide ? widths.reduce(0, +) : widths.max() ?? 1)
+    let rowCount = CGFloat(
+      sideBySide ? rows.map(\.count).max() ?? 1 : rows.map(\.count).reduce(0, +))
+    let sections = CGFloat(sideBySide ? 1 : counts.count)
+    let fixed =
+      sections * (captionHeight + spacing) + footerHeight
+      + (rowCount - 1) * spacing + rowCount * 26
+    let acrossLimit = size.width / widest / DialCell.widthRatio
+    let downLimit = (size.height - fixed) / max(rowCount, 1) / 1.15
+    return max(0, min(acrossLimit, downLimit))
+  }
+}
+
+/// Every account in one row of compact dials, Claude's then Codex's with a hairline between, for
+/// a widget too short for stacked sections.
+private struct DialStrip: View {
+  let board: Board
+  let now: Date
+
+  var body: some View {
+    GeometryReader { geometry in
+      let groups = providerGroups(board)
+      let count = CGFloat(board.accounts.count)
+      let diameter = max(
+        0,
+        min(
+          geometry.size.width / max(count, 1) / DialCell.widthRatio,
+          (geometry.size.height - 30) / 1.1))
+      HStack(spacing: 0) {
+        ForEach(Array(groups.enumerated()), id: \.element.provider) { index, group in
+          if index > 0 {
+            Rectangle().fill(.separator).frame(width: 1, height: diameter * 0.8)
+          }
+          ForEach(group.statuses) { status in
+            DialCell(
+              status: status, name: board.displayName(of: status), now: now, diameter: diameter,
+              compact: true
+            )
+            .frame(maxWidth: .infinity)
+          }
+        }
+      }
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+  }
+}

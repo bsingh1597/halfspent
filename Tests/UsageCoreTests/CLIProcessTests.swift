@@ -1,0 +1,144 @@
+import Foundation
+import Testing
+
+@testable import UsageCore
+
+struct CLIProcessTests {
+  func invocation(_ path: String, _ arguments: [String]) -> CLIInvocation {
+    CLIInvocation(
+      executable: URL(filePath: path), arguments: arguments,
+      environment: ProcessInfo.processInfo.environment,
+      directory: FileManager.default.temporaryDirectory)
+  }
+
+  @Test func runCollectsStdoutStderrAndStatus() async throws {
+    let output = try await CLIProcess.run(
+      invocation("/bin/sh", ["-c", "echo out; echo err >&2; exit 3"]))
+
+    #expect(output.stdout == "out\n")
+    #expect(output.stderr == "err\n")
+    #expect(output.status == 3)
+  }
+
+  @Test func runThatOutlivesItsTimeoutIsTerminatedAndFails() async {
+    let started = ContinuousClock.now
+
+    let failure = await #expect(throws: ReadFailure.self) {
+      try await CLIProcess.run(invocation("/bin/sleep", ["20"]), timeout: .seconds(1))
+    }
+
+    #expect(failedMessage(failure) == "sleep 20 timed out after 1 s")
+    #expect(ContinuousClock.now - started < .seconds(3))
+  }
+
+  @Test func runWhoseBackgroundedChildKeepsStdoutOpenFailsAtTheDeadline() async {
+    let started = ContinuousClock.now
+
+    let failure = await #expect(throws: ReadFailure.self) {
+      try await CLIProcess.run(
+        invocation("/bin/sh", ["-c", "sleep 6 & echo started; exit 0"]), timeout: .seconds(1))
+    }
+
+    #expect(failedMessage(failure) == "sh -c sleep 6 & echo started; exit 0 timed out after 1 s")
+    #expect(ContinuousClock.now - started < .seconds(3))
+  }
+
+  @Test func converseWhoseBackgroundedChildKeepsStdoutOpenFailsAtTheDeadline() async {
+    let started = ContinuousClock.now
+
+    let failure = await #expect(throws: ReadFailure.self) {
+      try await CLIProcess.converse(
+        invocation("/bin/sh", ["-c", "sleep 6 & exit 0"]), sending: ["hello"],
+        until: { !$0.isEmpty }, timeout: .seconds(1))
+    }
+
+    #expect(failedMessage(failure) == "sh -c sleep 6 & exit 0 timed out after 1 s")
+    #expect(ContinuousClock.now - started < .seconds(3))
+  }
+
+  @Test func cancelledRunTerminatesTheProcessAndSaysSo() async {
+    let started = ContinuousClock.now
+    let run = Task { try await CLIProcess.run(self.invocation("/bin/sleep", ["20"])) }
+
+    run.cancel()
+
+    let failure = await #expect(throws: ReadFailure.self) { try await run.value }
+    #expect(failedMessage(failure) == "sleep 20 was cancelled")
+    #expect(ContinuousClock.now - started < .seconds(3))
+  }
+
+  @Test func converseStopsOnceRepliesAreCompleteAndTerminatesTheProcess() async throws {
+    let lines = try await CLIProcess.converse(
+      invocation("/bin/cat", []), sending: ["first", "second", "third"],
+      until: { $0.count == 2 })
+
+    #expect(lines == ["first", "second"])
+  }
+
+  @Test func converseWithAProcessThatExitsEarlyFailsQuotingStderr() async {
+    let failure = await #expect(throws: ReadFailure.self) {
+      try await CLIProcess.converse(
+        invocation("/bin/sh", ["-c", "echo boom >&2; exit 4"]), sending: ["hello"],
+        until: { !$0.isEmpty })
+    }
+
+    #expect(failedMessage(failure)?.contains("exited with status 4 before replying: boom") == true)
+  }
+
+  /// More than a pipe buffer, so the write is still blocked when the CLI exits and then fails.
+  @Test func converseWhoseInputCannotBeWrittenReportsStatusAndStderr() async {
+    let failure = await #expect(throws: ReadFailure.self) {
+      try await CLIProcess.converse(
+        invocation("/bin/sh", ["-c", "echo boom >&2; exit 4"]),
+        sending: [String(repeating: "x", count: 200_000)], until: { !$0.isEmpty })
+    }
+
+    #expect(
+      failedMessage(failure)
+        == "sh -c echo boom >&2; exit 4 exited with status 4 before replying: boom")
+  }
+
+  @Test func cliInheritsOnlyAllowlistedVariablesWithTheLoginPathAndItsHome() async throws {
+    let env = CLIEnvironment(
+      searchPath: "/usr/bin:/bin",
+      appEnvironment: [
+        "HOME": "/Users/someone", "LANG": "en_US.UTF-8", "PATH": "/planted/bin",
+        "ANTHROPIC_API_KEY": "planted", "ANTHROPIC_AUTH_TOKEN": "planted",
+        "CLAUDE_CODE_OAUTH_TOKEN": "planted", "CLAUDE_CONFIG_DIR": "/planted/claude",
+        "OPENAI_API_KEY": "planted", "CODEX_HOME": "/planted/codex",
+      ])
+    let printEnv = ProviderCLI(
+      executableName: "env", homeVariable: "CLAUDE_CONFIG_DIR", loginArguments: [],
+      logoutArguments: [])
+    let home = FileManager.default.temporaryDirectory
+
+    let invocation = try env.invocation(of: printEnv, ["-0"], home: home)
+    let output = try await CLIProcess.run(invocation)
+
+    #expect(
+      Set(output.stdout.split(separator: "\0").map(String.init)) == [
+        "HOME=/Users/someone", "LANG=en_US.UTF-8", "PATH=/usr/bin:/bin",
+        "CLAUDE_CONFIG_DIR=\(home.path)",
+      ])
+  }
+
+  @Test func missingExecutableFailsNamingTheCLIAndPath() {
+    let failure = #expect(throws: ReadFailure.self) {
+      try CLIEnvironment(searchPath: "/nonexistent/bin", appEnvironment: [:])
+        .executable(named: "claude")
+    }
+
+    #expect(
+      failedMessage(failure) == "claude is not on the login shell PATH (/nonexistent/bin)")
+  }
+
+  @Test func shellPathIsReadFromBetweenSentinels() throws {
+    let shell = invocation("/bin/zsh", [])
+    let output = CLIOutput(
+      status: 0,
+      stdout: "Welcome!\n__SUNDIAL_PATH_BEGIN__/a/bin:/b/bin__SUNDIAL_PATH_END__\n",
+      stderr: "")
+
+    #expect(try CLIEnvironment.searchPath(fromShellOutput: output, of: shell) == "/a/bin:/b/bin")
+  }
+}

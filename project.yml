@@ -1,0 +1,106 @@
+name: Sundial
+options:
+  deploymentTarget:
+    macOS: "15.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    DEVELOPMENT_TEAM: LHJHJF2X3T
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    GENERATE_INFOPLIST_FILE: YES
+targets:
+  UsageCore:
+    type: framework
+    platform: macOS
+    sources: [Sources/UsageCore]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.bipul.Sundial.UsageCore
+        APPLICATION_EXTENSION_API_ONLY: YES
+  Sundial:
+    type: application
+    platform: macOS
+    sources: [Sources/Sundial, Sources/SharedUI]
+    dependencies:
+      - target: UsageCore
+      - target: SundialWidget
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.bipul.Sundial
+        PRODUCT_NAME: Sundial
+        CODE_SIGN_ENTITLEMENTS: Sources/Sundial/Sundial.entitlements
+        INFOPLIST_KEY_LSUIElement: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Sundial
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+  SundialWidget:
+    type: app-extension
+    platform: macOS
+    sources: [Sources/SundialWidget, Sources/SharedUI]
+    dependencies:
+      - target: UsageCore
+        embed: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.bipul.Sundial.Widget
+        CODE_SIGN_ENTITLEMENTS: Sources/SundialWidget/SundialWidget.entitlements
+        INFOPLIST_FILE: Sources/SundialWidget/Info.plist
+        INFOPLIST_KEY_CFBundleDisplayName: Sundial
+  UsageCoreTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [Tests/UsageCoreTests]
+    dependencies:
+      - target: UsageCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.bipul.Sundial.UsageCoreTests
+  # Runs the real claude and codex, including logout, so only `make test-live` runs it.
+  UsageCoreLiveTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [Tests/UsageCoreLiveTests]
+    dependencies:
+      - target: UsageCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.bipul.Sundial.UsageCoreLiveTests
+  # Compiles the app's and widget's own view files, minus their @main entry points.
+  Snapshots:
+    type: tool
+    platform: macOS
+    sources:
+      - Sources/Snapshots
+      - Sources/SharedUI
+      - path: Sources/Sundial
+        excludes: [SundialApp.swift, "*.entitlements"]
+      - path: Sources/SundialWidget
+        excludes: [SundialWidget.swift, Info.plist, "*.entitlements"]
+    dependencies:
+      - target: UsageCore
+    settings:
+      base:
+        LD_RUNPATH_SEARCH_PATHS: "@executable_path"
+schemes:
+  Sundial:
+    build:
+      targets:
+        Sundial: all
+        # Built with the app so `make build` compiles every target, but never archived.
+        UsageCoreTests: [run, test]
+        UsageCoreLiveTests: [run, test]
+        Snapshots: [run]
+    test:
+      targets: [UsageCoreTests]
+  UsageCoreLiveTests:
+    build:
+      targets:
+        UsageCoreLiveTests: all
+    test:
+      targets: [UsageCoreLiveTests]
+  Snapshots:
+    build:
+      targets:
+        Snapshots: all

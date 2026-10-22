@@ -1,0 +1,159 @@
+# Sundial
+
+A macOS menu bar app and desktop widget that shows the current usage limits of 3 Claude accounts and 2 Codex accounts side by side. It only reads usage. It never switches the account the user's own `claude` or `codex` is logged into.
+
+## Frame
+
+**Model.** "keep track of latest usage for all my claude and codex accounts", a widget on the MacBook, "it needs to show 3 claude and 2 codex account usage". "I don't want one to switch account on its own, that I will do."
+
+**Lands in.** Nothing yet. The data comes from each CLI's own login: Claude Code 2.1.306 and codex-cli 0.160.0.
+
+**New structure.**
+- `Sundial.app`, a menu bar app, because a WidgetKit widget needs a host app, and only an unsandboxed app can run the two CLIs.
+- `SundialWidget`, a widget extension, because the user asked for a widget. It is sandboxed and only renders what the app saved.
+- One login folder per account, because each account needs its own credentials and must not touch the login the user switches by hand.
+
+## How usage is read (verified 2026-10-21)
+
+Each account owns one folder, `~/.sundial/<provider>-<n>/`, for example `~/.sundial/claude-2/`. A new account takes the smallest n from 1 up whose folder is neither another account's nor already on disk, so 3 Claude and 2 Codex accounts live in `claude-1`, `claude-2`, `claude-3`, `codex-1`, and `codex-2`. A removed account's number is reused. A folder left on disk is skipped, never shared, since it may hold another login. The folder never changes after creation, because Claude Code keys its login to the folder's path. An account whose folder is not exactly `<provider>-<n>`, with n a whole number from 1 and no leading zero, cannot be built or decoded. A hand-edited `accounts.json` with a folder such as `claude-1/../../.claude`, `""`, `codex-1` on a Claude account, `claude-0`, or `claude-01` fails to load with a message that names the folder, so Remove can never log out of or delete a folder outside `~/.sundial`. The CLI owns the credentials inside the folder and refreshes its own tokens. The app never reads a token, a keychain item, or `auth.json`.
+
+**Claude.** Run with `CLAUDE_CONFIG_DIR=<home>` and the cwd set to the home:
+- `claude auth status --json` returns `{loggedIn, email, ...}`. `loggedIn: false` means not signed in.
+- `claude -p /usage --output-format json --no-session-persistence` returns JSON. Its `result` string holds lines such as `Current session: 3% used · resets Oct 21 at 6:40pm (America/New_York)`. It makes no model call (0 tokens, $0). Signed out, `result` is only a cost summary with no `% used` lines. See `Fixtures/claude-usage-*.txt`.
+- Claude Code keys its macOS keychain entry to the config dir. Even `CLAUDE_CONFIG_DIR=~/.claude` is a separate login from plain `claude`, so an app home can never touch the user's own login.
+
+**Codex.** Run `codex -s read-only -a never app-server` with `CODEX_HOME=<home>`. It speaks JSON-RPC, one JSON object per line, over stdin and stdout. Write these four lines, then read lines until responses with ids 2 and 3 arrive. Responses come out of order, interleaved with notifications that have no `id`. The server also sends requests of its own, which carry a `method` and may reuse ids 2 and 3, so a line with a `method` is never a reply. Then terminate the process.
+```
+{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"clientInfo":{"name":"sundial","version":"1"}}}
+{"jsonrpc":"2.0","method":"initialized"}
+{"jsonrpc":"2.0","id":2,"method":"account/read","params":{}}
+{"jsonrpc":"2.0","id":3,"method":"account/rateLimits/read","params":null}
+```
+- id 2: `result.account` is `{type, email, ...}`, or `null` when signed out.
+- id 3: `result.rateLimitsByLimitId` maps a limit id to `{limitName, primary, secondary}`. Each window is `{usedPercent, windowDurationMins, resetsAt (unix s)}` or null. Signed out, id 3 is an `error`. See `Fixtures/codex-app-server-*.jsonl`.
+- Do not assume which window is "5 hour". A Pro account today reports only a 10080-minute primary window. Each window takes its length from `windowDurationMins` and its model from `limitName`.
+
+**Finding the CLIs.** A menu bar app launched from Finder lacks the user's shell PATH. `codex` is an nvm-installed node script and needs `node` on PATH too. On the first refresh, run the user's login shell (`$SHELL -lic`) and print `$PATH` between sentinels. If the shell fails, each account shows that error and the next refresh runs the shell again, so fixing the shell setup needs no restart. Once it succeeds the PATH is kept until the app quits. If a CLI is not on that PATH, each affected account shows that error. There is no hardcoded path list.
+
+**Child environment.** Each CLI gets the login-shell PATH, its home variable (`CLAUDE_CONFIG_DIR` or `CODEX_HOME`), and only these variables from the app's environment when they are set: `HOME`, `USER`, `LOGNAME`, `TMPDIR`, `LANG`, `LC_ALL`, `LC_CTYPE`, `SHELL`, and `__CF_USER_TEXT_ENCODING`. Anything else, such as `ANTHROPIC_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN`, or `OPENAI_API_KEY`, could override the folder's login, and the folder alone decides the account. The login shell itself gets the app's whole environment, because it has to start up the way the user's terminal does.
+
+**Signing in.** "Add Claude Account" and "Add Codex Account" take no input. Each numbers the new folder, creates the home, and writes `login.command` into it (`export CLAUDE_CONFIG_DIR=<home>; claude auth login`, or `export CODEX_HOME=<home>; codex login`). `NSWorkspace.open` runs it in Terminal, so no automation permission is needed. The user picks the right account in the browser. The next refresh picks it up. "Remove" runs `claude auth logout` or `codex logout` against the home, then deletes the home. If the home is already gone, Remove creates it again before the logout, because Claude Code keys its keychain login to the home's path and only a logout against that path removes it. Remove never runs alongside a refresh (see Refresh), because `claude` recreates a missing home the moment it reads one.
+
+## Data shape (`UsageCore`, shared by app and widget)
+
+The readers, the process runner, and storage live in `UsageCore` too, so the unit tests can reach them. The widget links them but only calls `BoardFile.load()` and the display model below.
+
+```swift
+public enum Provider: String, Codable, CaseIterable, Sendable { case claude, codex }
+
+public struct Account: Codable, Identifiable, Hashable, Sendable {   // JSON: {id, provider, folder, name?}
+    public let id: UUID
+    public let provider: Provider
+    public let number: Int                   // the n of "claude-<n>", at least 1
+    public var name: String?                 // the user's name for it; nil until renamed
+    public var folder: String { ... }        // "claude-2"; fixed at creation, home is ~/.sundial/<folder>
+}
+
+public struct UsageWindow: Codable, Hashable, Sendable {
+    public let title: String                 // the CLI's label, "Current session" or the Codex limit id; shown only without a length
+    public let model: String?                // "Fable" for a per-model limit; nil for one every model draws on
+    public let usedPercent: Double           // 0...100 exactly as the CLI reports it
+    public let resetsAt: Date
+    public let duration: TimeInterval?       // the window's length, which captions it ("7 days", "5h"); nil when undocumented
+}
+
+public struct Reading: Codable, Hashable, Sendable {
+    public let email: String
+    public let windows: [UsageWindow]        // non-empty; an empty parse is a failure
+    public let fetchedAt: Date
+}
+
+public enum ReadFailure: Error, Codable, Hashable, Sendable {
+    case notSignedIn
+    case failed(String)                      // human-readable, includes the offending output line
+}
+
+public struct AccountStatus: Codable, Identifiable, Sendable {
+    public var account: Account
+    public var reading: Reading?             // last successful read, shown with its age
+    public var failure: ReadFailure?         // set when the latest read failed, cleared on success
+    public var id: UUID { account.id }
+}
+
+public struct Board: Codable, Sendable {     // the one file the widget reads
+    public var accounts: [AccountStatus]     // in the user's order
+}
+```
+
+The last good reading stays visible, dimmed, with "as of" its time. Nothing is made up. A window whose reset has passed shows "—" with no lit ticks, never a guessed 0%.
+
+**Display** (`UsageCore/Display.swift`, so the tests reach it). The views read only these:
+- `Board.displayName(of:)`, the one name shown. It is the name the user gave the account (right-click a dial → Rename…, saved as `Account.name` in accounts.json; blank clears it). Otherwise it is the local part of the latest reading's email, with the domain's first label added when another unrenamed account's email shares that local part ("jordan@acme"). Before any read it is "Claude 1" or "Codex 2" from the folder number. The full email is a tooltip.
+- `AccountStatus.display`, one of `.notReadYet`, `.notSignedIn`, `.unreadable(reason:)` (failed, never read), and `.usage(Reading, failure:)` (`failure` set when the reading is an older one).
+- `UsageWindow.usedPercent(at:)`, nil from the reset on.
+- `UsageWindow.shortLabel` ("Fable", "5h", "7d") and `lengthCaption` ("7 days", "5 hours"): the model, else the length through `Duration`'s unit format, else the title.
+- `Reading.dialLayout`: the main window and the subdials. `Reading.compactLead(at:)`: the live window nearest its limit, or the main one once every window has reset.
+- `Board.updatedAt`, the oldest reading among accounts whose latest read succeeded.
+- `Board.leadPercent(of:at:)`, the menu bar figure for the chosen account.
+- `Board.resetTimes(after:)`, every upcoming reset. `Board.nextRefresh(after:every:)`, the interval or the first reset before it.
+- `ShortTime.text`: `6:40 PM` today, `Thu 3 AM` on another day, with minutes only when non-zero on a 12-hour clock.
+
+**Readers.** `Provider.read(home:env:) async throws(ReadFailure) -> Reading` is the one switch over the two providers. The parsers are pure functions over CLI output, so the fixtures can test them:
+- `ClaudeUsageParser.windows(from result: String, now: Date) throws(ReadFailure) -> [UsageWindow]`. Match `^(.+): (\d+(?:\.\d+)?)% used · resets (.+) \((.+)\)$`. Read the time zone from the parentheses. Accept the `MMM d 'at' h:mma` and `MMM d 'at' ha` date forms, and pick the year that puts the date nearest to `now`, before or after it. A reset printed to the minute can fall a few seconds before `now`, and "nearest after" would move it a year ahead. The label is the window's title. `Current week (X)` gives the model X, except `all models`. Lines without `% used` are skipped. A `% used` line that doesn't match, or whose reset can't be parsed, throws `.failed` with the line, so a window never disappears silently. No `% used` lines throws `.failed` with the first lines of output. Reading Claude runs `auth status` first and throws `.notSignedIn` on `loggedIn: false` without running `/usage`. `/usage` never prints a window's length, so `duration` comes from `ClaudeUsageParser.kind(ofLabel:)`, the one table of documented lengths with its sources: 5 hours for `Current session`, 7 days for every `Current week (…)`, nil for any other label.
+- `CodexAppServerParser.reading(from lines: [String], now: Date) throws(ReadFailure) -> Reading`. The title is the limit id, the model is `limitName`, and `duration` is `windowDurationMins` in seconds.
+
+## Storage
+
+| File | Writer | Readers |
+|---|---|---|
+| `~/.sundial/accounts.json` (`[Account]`) | app | app |
+| `~/.sundial/<folder>/` | the CLIs | the CLIs |
+| App group container `LHJHJF2X3T.com.bipul.Sundial`, `board.json` (`Board`) | app | app, widget |
+
+Each write replaces the whole file atomically. The app is the only writer of both JSON files. After each write, call `WidgetCenter.shared.reloadAllTimelines()`.
+
+## Refresh
+
+`BoardModel` (`@MainActor @Observable`) holds the board. A refresh reads all accounts concurrently in a `TaskGroup`. Every CLI call, the login-shell PATH read included, gets 30 seconds, because a hung CLI must not stall the others. The call races a 30-second sleep in a task group. When the sleep wins, the CLI is terminated and the account shows `<command> timed out after 30 s`, even if a process the CLI started still holds its output open. Each result goes into its own `AccountStatus`, then the board is saved once. The refresh interval comes from the Refresh Every submenu (1, 5, 15, 30 minutes), stored in UserDefaults, with 5 minutes selected until the user picks another. The loop also wakes at the first reset before the interval ends (`Board.nextRefresh`), so the menu bar, the menu and the widget show the new window as soon as it starts. Each refresh restarts the wait from its own result. The footer's refresh button refreshes now. A refresh and a Remove share one busy flag: neither starts while the other runs, and Remove… is disabled meanwhile.
+
+## UI
+
+Each account is a watch dial, modeled on a chronograph. The user asked for "clear and classy", "something like a square", "round circles", and for each Claude account's 5 hours, 7 days and Fable plus Codex's single week, each with its time left.
+
+**The dial** (`SharedUI/Dial.swift`, drawn at 140 pt and scaled):
+- The bezel is 60 ticks, a long one every fifth, lit from twelve o'clock to the main window's usage. The main window is `Reading.dialLayout.main`: the longest window every model draws on (the week), or the longest window when there is none.
+- The center shows the main window's percent in SF Pro, the macOS system font, with a smaller % sign ("31%"), and its length and time left beneath ("7 days · 2d 9h"). All text matches the macOS menu bar: SF Pro, regular or semibold weight, normal capitalization, no letter-spacing.
+- Every other window sits in a subdial below. The ring is filled to its usage, with the percent and short label inside ("76%" over "5h", "22%" over "Fable") and the time left beneath. Codex's single week has no subdials, so its number is larger.
+- Hovering a dial or a subdial gives the plain reading: "7 days: 31% used, resets Thu 2:37 AM".
+- A small pointer sits outside the bezel at the tip of the lit ticks, so it points at how much is used, in the same color as the ticks. An earlier pointer marked the share of the week that had passed instead, and it confused the user because it didn't line up with the lit ticks.
+- Color: neutral `.primary`, with the `UsageLevel` tiers tinting ticks, rings and numbers orange at 70% and red at 90%. No other color, badges or banners.
+- A full dial scales in proportion, text included, so every size keeps the 140 pt layout's clearances. Three subdials shrink to 78% and close up.
+- The compact form (medium widget, and any dial under 88 pt) holds only one short thing: the figure of the window closest to its limit (the main one once all have reset), "—", or "Sign In". Its caption ("5h · 47m"), or "Couldn't read" / "Reading…", sits under the name, because a small dial has no room for it.
+- **Layout check.** `make check-layout` renders every dial of the sample, crowded and stress boards (full and empty windows, the longest time-left texts, three subdials, reset windows, every state without usage) at every menu size from 70% to 150% and at the compact widget sizes. Each dial is drawn three times, with only its ticks, only its subdial rings, or only its text, through `DialLayers`. The check fails if any text comes within 1 pt of a tick or a ring, or a ring within 1 pt of a tick, and writes a picture of each failure with the touching pixels in red to `build/layout-failures/`. A planted collision fails it (17 failures). The masks are drawn into a buffer made for each render, because `ImageRenderer.cgImage` hands back its previous image when a layer draws nothing.
+
+**Layout.** Each provider is a section ("Claude", "Codex") whose dials fall into balanced rows of at most three (`BalancedRows`: 4 is 2×2, 5 is 3 + 2), centered, with the name under each dial. The sections follow the accounts that exist. A provider with no accounts has no section.
+
+**Motion.** `UsageReveal` in the environment. On each opening of the menu, seen through `WindowVisibility` because the menu bar window is hidden and shown rather than rebuilt, the ticks sweep on from twelve o'clock (`TickRing` animates its `percent`) with the pointer riding their tip, the subdial rings fill and the numbers roll (`.numericText`). Each dial starts 60 ms after the one before, with a `.spring(duration: 0.9, bounce: 0.12)`. Under Reduce Motion nothing animates. The widget shows everything in place, and its numbers roll on reloads.
+
+**States**, the same everywhere:
+- Not signed in. An unlit bezel with "Sign In", drawn by the dial itself: a button in the menu (`onSignIn`), the words alone in the widget.
+- Latest read failed, older reading kept. The dial is dimmed and "as of 9:40 PM" sits under the name, with the failure as its tooltip.
+- Failed and never read. An unlit bezel with "Couldn't read", the reason as a tooltip.
+- Not read yet. An unlit bezel with "Reading…".
+- A window that has reset since its reading. "—" with no ticks or fill, and "reset" in place of the time left.
+
+**Surfaces.**
+- **Menu bar label.** A template gauge symbol, followed by the big number of the one dial the user chose (`Board.leadPercent(of:at:)`, the main window's percent). The user chooses with right-click → Show in Menu Bar on a dial, or ⋯ → Show in Menu Bar, and the choice is saved in UserDefaults. With no choice only the icon shows. It is rounded to a whole percent exactly as the dial rounds it. The number reads "—" when the chosen account has none, and removing that account clears the choice.
+- **Menu window** (`MenuBarExtra`, `.window`). A grip in the bottom-right corner scales the whole board from 70% to 150% of 140 pt dials. A menu bar window can't be resized by its edges, but it follows its content's size, so the grip changes the dial size (saved as `boardScale`), and the drag is measured in screen points because the window moves as it grows. Double-clicking the grip resets it. The backdrop is `.thickMaterial`, so a bright wallpaper doesn't wash out the unlit ticks. The sections of dials are as wide as the widest row (never narrower than two dials). App-level problems sit at the top in red. The board scrolls if it would pass the screen's height. The footer has "Updated 2 minutes ago", refresh, and an `ellipsis.circle` menu (Add Claude Account, Add Codex Account, Refresh Every, Quit). Each dial's context menu: Rename… (the field holds the name the user gave, or else starts empty with the shown name as its placeholder, so confirming it untouched changes nothing), Show in Menu Bar, Sign In Again…, Show in Finder, Remove… (confirm first).
+- **Widget** (`.systemMedium`, `.systemLarge`, `.systemExtraLarge`). Medium is one row of compact dials, Claude's then Codex's with a hairline between. Large stacks the sections. Extra large puts them side by side. Dials are sized to the widget (`DialBoard.diameter`) and centered, with "Updated 2 minutes ago" at the bottom. The timeline has an entry every 5 minutes for 6 hours, so the time left counts down, plus one at each reset in that span, with policy `.atEnd`. Five minutes is the closest spacing Apple's "Keeping a widget up to date" asks for. The app also asks for a reload after each save, which WidgetKit grants within its daily budget.
+
+## Name and icon
+
+The app is called **Sundial**, the oldest clock there is and a dial, like each account on the board. The user picked it from old timekeeping names. It names everything: the app and widget targets, both bundles' display name, `appName` in SharedUI for the menu and widget text, the bundle ids, the app group and the login folder `~/.sundial`. Renaming the login folder signs every Claude account out, since Claude Code keys its login to the folder's path.
+
+The icon is drawn in code by `Tools/AppIcon.swift`: the board's dial on a graphite tile, ticks lit to 72% with the orange pointer at their tip, a needle to the same point, and a four-point sparkle under twelve o'clock where a watch carries its maker's mark. `make icon` renders it at 1024 px and scales it into `Sources/Sundial/Assets.xcassets/AppIcon.appiconset`. `make install` archives Release and copies `Sundial.app` into /Applications.
+
+## Project
+
+- XcodeGen `project.yml` with targets `UsageCore` (framework), `Sundial` (app, macOS 15+, `LSUIElement`, not sandboxed), `SundialWidget` (app extension, sandboxed, app group entitlement), `UsageCoreTests` (hermetic unit tests on fixtures), `UsageCoreLiveTests` (runs the real `claude` and `codex`, logout included), and `Snapshots` (a command-line tool that compiles the app's and widget's view files, minus their `@main` entry points). Team `LHJHJF2X3T`, automatic signing. Bundle ids are `com.bipul.Sundial` and `com.bipul.Sundial.Widget`.
+- `make build`, `make test` (never starts `claude` or `codex`), `make test-live` (new empty homes under `$TMPDIR`), `make snapshots` (renders the widget at medium and large and the menu window, light and dark, at 2x, into `build/snapshots/` from the boards in `Sources/Snapshots/PreviewBoard.swift`; the widget through `ImageRenderer`, the menu through a hosting view in a window that is never shown, since `ImageRenderer` draws AppKit controls as placeholders, with `revealsOnOpen: false` so one frame shows the whole board), `make check-layout`, `make lint` (`xcrun swift-format lint -r --strict Sources Tests`), `make run`, and `make install`.

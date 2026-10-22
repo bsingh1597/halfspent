@@ -1,0 +1,12 @@
+todo.md
+HANDOFF.md
+.worktrees/
+build/
+DerivedData/
+*.xcodeproj/
+.DS_Store
+.env*
+*.p8
+auth.json
+.credentials.json
+xcuserdata/
