@@ -1,5 +1,6 @@
 import AppKit
 import Observation
+import ServiceManagement
 import UsageCore
 import WidgetKit
 
@@ -172,6 +173,27 @@ final class BoardModel {
       saveBoard()
     } catch {
       problem = "Could not remove ~/.sundial/\(account.folder): \(error.localizedDescription)"
+    }
+  }
+
+  /// Whether macOS opens the app at login. macOS keeps this, under Login Items, so it is read
+  /// fresh each time rather than saved here.
+  var opensAtLogin: Bool { SMAppService.mainApp.status == .enabled }
+
+  func setOpensAtLogin(_ open: Bool) {
+    do {
+      if open {
+        try SMAppService.mainApp.register()
+      } else {
+        try SMAppService.mainApp.unregister()
+      }
+    } catch {
+      problem = "Could not change Open at Login: \(error.localizedDescription)"
+      return
+    }
+    if SMAppService.mainApp.status == .requiresApproval {
+      problem = "Allow \(appName) under Login Items in System Settings to open it at login."
+      SMAppService.openSystemSettingsLoginItems()
     }
   }
 

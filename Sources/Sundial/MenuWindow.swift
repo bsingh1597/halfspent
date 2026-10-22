@@ -153,6 +153,9 @@ struct MenuWindow: View {
           }
         }
         .pickerStyle(.menu)
+        Toggle(
+          "Open at Login",
+          isOn: Binding(get: { model.opensAtLogin }, set: { model.setOpensAtLogin($0) }))
         Divider()
         Button("Quit \(appName)") { NSApplication.shared.terminate(nil) }
       } label: {
