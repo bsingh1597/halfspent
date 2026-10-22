@@ -60,6 +60,8 @@ There isn't one number per account, either. Claude has a 5-hour session limit, a
 2. Terminal opens and starts the CLI's sign-in for that account's own folder. Sign in, in the browser, with the account you want on this dial.
 3. Click the refresh button, or wait for the next refresh. The dial fills in.
 
+Terminal keeps the sign-in window open after "Login successful" unless you change one setting. To have the window close by itself after a successful sign-in, open **Terminal → Settings… → Profiles**, select your profile, and in the **Shell** tab set **When the shell exits** to **Close if the shell exited cleanly**. A failed sign-in still stays open, so you can read why it failed.
+
 Right-click a dial to **Rename…** it, **Show in Menu Bar**, **Sign In Again…**, **Show in Finder**, or **Remove…** it. Remove signs the CLI out of that account's folder and deletes the folder. It never touches your own logins.
 
 The **⋯** menu also sets **Refresh Every** and **Open at Login**. To make the board bigger or smaller, drag the grip in its bottom-right corner. Double-click the grip to go back to the original size.
