@@ -58,7 +58,7 @@ public struct UsageWindow: Codable, Hashable, Sendable {
     public let title: String                 // the CLI's label, "Current session" or the Codex limit id; shown only without a length
     public let model: String?                // "Fable" for a per-model limit; nil for one every model draws on
     public let usedPercent: Double           // 0...100 exactly as the CLI reports it
-    public let resetsAt: Date
+    public let resetsAt: Date?               // nil while the window hasn't started; Claude prints no reset until the next request
     public let duration: TimeInterval?       // the window's length, which captions it ("7 days", "5h"); nil when undocumented
 }
 
@@ -90,7 +90,7 @@ The last good reading stays visible, dimmed, with "as of" its time. Nothing is m
 **Display** (`UsageCore/Display.swift`, so the tests reach it). The views read only these:
 - `Board.displayName(of:)`, the one name shown. It is the name the user gave the account (right-click a dial → Rename…, saved as `Account.name` in accounts.json; blank clears it). Otherwise it is the local part of the latest reading's email, with the domain's first label added when another unrenamed account's email shares that local part ("jordan@acme"). Before any read it is "Claude 1" or "Codex 2" from the folder number. The full email is a tooltip.
 - `AccountStatus.display`, one of `.notReadYet`, `.notSignedIn`, `.unreadable(reason:)` (failed, never read), and `.usage(Reading, failure:)` (`failure` set when the reading is an older one).
-- `UsageWindow.usedPercent(at:)`, nil from the reset on.
+- `UsageWindow.usedPercent(at:)`, nil from the reset on, and the percent itself for a window that hasn't started. `UsageWindow.timeLeft(at:)`, the time left a dial prints: "3h 20m", "reset", or "idle" before the window starts.
 - `UsageWindow.shortLabel` ("Fable", "5h", "7d") and `lengthCaption` ("7 days", "5 hours"): the model, else the length through `Duration`'s unit format, else the title.
 - `Reading.dialLayout`: the main window and the subdials. `Reading.compactLead(at:)`: the live window nearest its limit, or the main one once every window has reset.
 - `Board.updatedAt`, the oldest reading among accounts whose latest read succeeded.
@@ -99,7 +99,7 @@ The last good reading stays visible, dimmed, with "as of" its time. Nothing is m
 - `ShortTime.text`: `6:40 PM` today, `Thu 3 AM` on another day, with minutes only when non-zero on a 12-hour clock.
 
 **Readers.** `Provider.read(home:env:) async throws(ReadFailure) -> Reading` is the one switch over the two providers. The parsers are pure functions over CLI output, so the fixtures can test them:
-- `ClaudeUsageParser.windows(from result: String, now: Date) throws(ReadFailure) -> [UsageWindow]`. Match `^(.+): (\d+(?:\.\d+)?)% used · resets (.+) \((.+)\)$`. Read the time zone from the parentheses. Accept the `MMM d 'at' h:mma` and `MMM d 'at' ha` date forms, and pick the year that puts the date nearest to `now`, before or after it. A reset printed to the minute can fall a few seconds before `now`, and "nearest after" would move it a year ahead. The label is the window's title. `Current week (X)` gives the model X, except `all models`. Lines without `% used` are skipped. A `% used` line that doesn't match, or whose reset can't be parsed, throws `.failed` with the line, so a window never disappears silently. No `% used` lines throws `.failed` with the first lines of output. Reading Claude runs `auth status` first and throws `.notSignedIn` on `loggedIn: false` without running `/usage`. `/usage` never prints a window's length, so `duration` comes from `ClaudeUsageParser.kind(ofLabel:)`, the one table of documented lengths with its sources: 5 hours for `Current session`, 7 days for every `Current week (…)`, nil for any other label.
+- `ClaudeUsageParser.windows(from result: String, now: Date) throws(ReadFailure) -> [UsageWindow]`. Match `^(.+): (\d+(?:\.\d+)?)% used(?: · resets (.+) \((.+)\))?$`. Read the time zone from the parentheses. A line with no reset part is a window that hasn't started: Claude Code 2.1.312 prints `Current session: 0% used` until the next request opens a 5-hour window, so `resetsAt` is nil. Accept the `MMM d 'at' h:mma` and `MMM d 'at' ha` date forms, and pick the year that puts the date nearest to `now`, before or after it. A reset printed to the minute can fall a few seconds before `now`, and "nearest after" would move it a year ahead. The label is the window's title. `Current week (X)` gives the model X, except `all models`. Lines without `% used` are skipped. A `% used` line that doesn't match, or whose reset can't be parsed, throws `.failed` with the line, so a window never disappears silently. No `% used` lines throws `.failed` with the first lines of output. Reading Claude runs `auth status` first and throws `.notSignedIn` on `loggedIn: false` without running `/usage`. `/usage` never prints a window's length, so `duration` comes from `ClaudeUsageParser.kind(ofLabel:)`, the one table of documented lengths with its sources: 5 hours for `Current session`, 7 days for every `Current week (…)`, nil for any other label.
 - `CodexAppServerParser.reading(from lines: [String], now: Date) throws(ReadFailure) -> Reading`. The title is the limit id, the model is `limitName`, and `duration` is `windowDurationMins` in seconds.
 
 ## Storage
@@ -141,6 +141,7 @@ Each account is a watch dial, modeled on a chronograph. The user asked for "clea
 - Failed and never read. An unlit bezel with "Couldn't read", the reason as a tooltip.
 - Not read yet. An unlit bezel with "Reading…".
 - A window that has reset since its reading. "—" with no ticks or fill, and "reset" in place of the time left.
+- A window that hasn't started. Its 0%, and "idle" in place of the time left. The tooltip says it starts with the next request.
 
 **Surfaces.**
 - **Menu bar label.** A template gauge symbol, followed by the big number of the one dial the user chose (`Board.leadPercent(of:at:)`, the main window's percent). The user chooses with right-click → Show in Menu Bar on a dial, or ⋯ → Show in Menu Bar, and the choice is saved in UserDefaults. With no choice only the icon shows. It is rounded to a whole percent exactly as the dial rounds it. The number reads "—" when the chosen account has none, and removing that account clears the choice.

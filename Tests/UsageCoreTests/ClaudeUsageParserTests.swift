@@ -28,6 +28,20 @@ struct ClaudeUsageParserTests {
       ])
   }
 
+  @Test func aSessionThatHasNotStartedHasNoResetTime() throws {
+    let windows = try ClaudeUsageParser.windows(
+      from: """
+        Current session: 0% used
+        Current week (all models): 61% used · resets Oct 30 at 3am (America/New_York)
+        """, now: capturedAt)
+
+    #expect(windows.map(\.title) == ["Current session", "Current week (all models)"])
+    #expect(windows.map(\.usedPercent) == [0, 61])
+    #expect(windows.map(\.resetsAt) == [nil, try utc("2026-10-30T07:00:00Z")])
+    let hours: [TimeInterval] = [5, 7 * 24]
+    #expect(windows.map(\.duration) == hours.map { $0 * 60 * 60 })
+  }
+
   @Test func signedOutOutputFailsQuotingTheOutput() throws {
     let output = try Fixture.text("claude-usage-signed-out.txt")
 
@@ -47,7 +61,6 @@ struct ClaudeUsageParserTests {
     "Current session: 3% used · resets Oct 21 at 6:40pm (Mars/Olympus_Mons)",
     "Current session: 3% used · resets in 2h",
     "Current session: <1% used · resets Oct 21 at 6:40pm (America/New_York)",
-    "Current week (all models): 19% used",
   ])
   func usedLineThatDoesNotParseFailsNamingIt(line: String) {
     let readable = "Current week (Fable): 4% used · resets Oct 23 at 3am (America/New_York)"

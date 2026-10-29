@@ -50,9 +50,17 @@ extension AccountStatus {
 
 extension UsageWindow {
   /// Nil once the window has reset, since the reading no longer says how much of the new window
-  /// is used.
+  /// is used. A window that hasn't started has nothing to reset.
   public func usedPercent(at now: Date) -> Double? {
-    resetsAt > now ? usedPercent : nil
+    guard let resetsAt else { return usedPercent }
+    return resetsAt > now ? usedPercent : nil
+  }
+
+  /// What a dial prints for the time left: "3h 20m", "reset" once the window has reset, or
+  /// "idle" while it hasn't started.
+  public func timeLeft(at now: Date) -> String {
+    guard let resetsAt else { return "idle" }
+    return TimeLeft.text(until: resetsAt, now: now) ?? "reset"
   }
 
   /// The small label a subdial carries: the model of a per-model window ("Fable"), otherwise the
@@ -142,7 +150,7 @@ extension Board {
 
   /// Each moment after `now` when a window resets and must be drawn as "—".
   public func resetTimes(after now: Date) -> [Date] {
-    Set(accounts.compactMap(\.reading).flatMap(\.windows).map(\.resetsAt))
+    Set(accounts.compactMap(\.reading).flatMap(\.windows).compactMap(\.resetsAt))
       .filter { $0 > now }
       .sorted()
   }

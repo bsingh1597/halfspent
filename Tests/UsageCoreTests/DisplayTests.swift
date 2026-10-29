@@ -19,12 +19,12 @@ struct DisplayTests {
   }
 
   func window(
-    _ title: String, model: String? = nil, _ percent: Double, resetsInMinutes minutes: Double,
+    _ title: String, model: String? = nil, _ percent: Double, resetsInMinutes minutes: Double?,
     lengthInMinutes length: Double? = nil
   ) -> UsageWindow {
     UsageWindow(
       title: title, model: model, usedPercent: percent,
-      resetsAt: now.addingTimeInterval(minutes * 60), duration: length.map { $0 * 60 })
+      resetsAt: minutes.map { now.addingTimeInterval($0 * 60) }, duration: length.map { $0 * 60 })
   }
 
   @Test func nameIsTheEmailLocalPartOnceReadAndProviderAndNumberBefore() throws {
@@ -110,6 +110,15 @@ struct DisplayTests {
     #expect(window("Session", 40, resetsInMinutes: -5).usedPercent(at: now) == nil)
   }
 
+  @Test func aWindowThatHasNotStartedKeepsItsPercentAndReadsIdle() {
+    let idle = window("Current session", 0, resetsInMinutes: nil, lengthInMinutes: 300)
+
+    #expect(idle.usedPercent(at: now) == 0)
+    #expect(idle.timeLeft(at: now) == "idle")
+    #expect(window("Session", 40, resetsInMinutes: 200).timeLeft(at: now) == "3h 20m")
+    #expect(window("Session", 40, resetsInMinutes: -1).timeLeft(at: now) == "reset")
+  }
+
   @Test func theMenuBarFigureIsTheChosenDialsMainPercent() throws {
     let claude = AccountStatus(
       account: try account("claude-1"),
@@ -176,7 +185,10 @@ struct DisplayTests {
         account: try account("codex-1"),
         reading: reading(
           "b@example.com",
-          [window("5h", 1, resetsInMinutes: -10), window("Week", 1, resetsInMinutes: 30)]),
+          [
+            window("5h", 1, resetsInMinutes: -10), window("Week", 1, resetsInMinutes: 30),
+            window("Idle", 0, resetsInMinutes: nil),
+          ]),
         failure: .failed("timed out")),
     ])
 

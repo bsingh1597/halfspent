@@ -34,7 +34,7 @@ public enum ClaudeUsageParser {
   }
 
   public static func windows(from result: String, now: Date) throws(ReadFailure) -> [UsageWindow] {
-    let usageLine = /^(.+): (\d+(?:\.\d+)?)% used · resets (.+) \((.+)\)$/
+    let usageLine = /^(.+): (\d+(?:\.\d+)?)% used(?: · resets (.+) \((.+)\))?$/
     var windows: [UsageWindow] = []
     for rawLine in result.split(whereSeparator: \.isNewline) {
       let line = rawLine.trimmingCharacters(in: .whitespaces)
@@ -46,11 +46,15 @@ public enum ClaudeUsageParser {
       guard let percent = Double(percentText) else {
         throw .failed("Unreadable percent in Claude usage line: \(line)")
       }
-      guard let timeZone = TimeZone(identifier: String(zoneText)) else {
-        throw .failed("Unknown time zone in Claude usage line: \(line)")
-      }
-      guard let resetsAt = resetDate(String(resetText), in: timeZone, nearest: now) else {
-        throw .failed("Unreadable reset time in Claude usage line: \(line)")
+      var resetsAt: Date?
+      if let resetText, let zoneText {
+        guard let timeZone = TimeZone(identifier: String(zoneText)) else {
+          throw .failed("Unknown time zone in Claude usage line: \(line)")
+        }
+        guard let date = resetDate(String(resetText), in: timeZone, nearest: now) else {
+          throw .failed("Unreadable reset time in Claude usage line: \(line)")
+        }
+        resetsAt = date
       }
       let (model, duration) = kind(ofLabel: String(label))
       windows.append(

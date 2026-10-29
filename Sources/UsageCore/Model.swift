@@ -69,12 +69,14 @@ public struct UsageWindow: Codable, Hashable, Sendable {
   public let model: String?
   /// 0...100 exactly as the CLI reports it.
   public let usedPercent: Double
-  public let resetsAt: Date
+  /// Nil while the window hasn't started: Claude prints no reset for a 5-hour window until the
+  /// next request opens one.
+  public let resetsAt: Date?
   /// The window's length in seconds. Nil when neither the CLI nor its documentation says.
   public let duration: TimeInterval?
 
   public init(
-    title: String, model: String? = nil, usedPercent: Double, resetsAt: Date,
+    title: String, model: String? = nil, usedPercent: Double, resetsAt: Date?,
     duration: TimeInterval?
   ) {
     self.title = title

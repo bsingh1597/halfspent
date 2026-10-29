@@ -79,18 +79,18 @@ enum PreviewBoard {
   }
 
   /// The cases hardest to fit inside a dial, for the layout check: full and empty windows, the
-  /// longest time-left texts, three subdials, windows that have reset, and every state without
-  /// usage.
+  /// longest time-left texts, three subdials, windows that have reset or not started, and every
+  /// state without usage.
   static func stress(now: Date) throws -> Board {
     let hour = 3600.0
     let week = 7 * 24 * hour
     func window(
-      _ title: String, model: String? = nil, _ used: Double, resetsIn: TimeInterval,
+      _ title: String, model: String? = nil, _ used: Double, resetsIn: TimeInterval?,
       _ length: TimeInterval
     ) -> UsageWindow {
       UsageWindow(
         title: title, model: model, usedPercent: used,
-        resetsAt: now.addingTimeInterval(resetsIn), duration: length)
+        resetsAt: resetsIn.map { now.addingTimeInterval($0) }, duration: length)
     }
     func status(
       _ folder: String, _ email: String?, _ windows: [UsageWindow], failure: ReadFailure?
@@ -130,6 +130,13 @@ enum PreviewBoard {
           window("Current week (Fable)", model: "Fable", 9, resetsIn: 3 * 24 * hour, week),
         ], failure: .failed("timed out")),
       try status("claude-4", nil, [], failure: .notSignedIn),
+      try status(
+        "claude-5", "idle@example.com",
+        [
+          window("Current session", 0, resetsIn: nil, 5 * hour),
+          window("Week", 61, resetsIn: 17 * hour + 16 * 60, week),
+          window("Current week (Fable)", model: "Fable", 0, resetsIn: 17 * hour + 16 * 60, week),
+        ], failure: nil),
       try status(
         "codex-1", "full@example.com",
         [window("Week", 100, resetsIn: 6 * 24 * hour + 23 * hour, week)], failure: nil),

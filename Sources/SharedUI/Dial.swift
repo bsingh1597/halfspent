@@ -298,7 +298,7 @@ private struct SubDial: View {
       }
       .frame(width: size, height: size)
       .help(windowHelp(window, now: now, calendar: calendar, locale: locale))
-      Text(TimeLeft.text(until: window.resetsAt, now: now) ?? "reset")
+      Text(window.timeLeft(at: now))
         .font(.system(size: 9.5 * scale))
         .monospacedDigit()
         .foregroundStyle(.secondary)
@@ -398,11 +398,11 @@ struct ProviderDials<Cell: View>: View {
   }
 }
 
-/// "7 days · 2d 9h", or "7d · 2d 9h" where there is no room to spell the length out; "reset"
-/// once the window has reset.
+/// "7 days · 2d 9h", or "7d · 2d 9h" where there is no room to spell the length out, with
+/// `UsageWindow.timeLeft` for a window that has reset or hasn't started.
 private func windowCaption(_ window: UsageWindow, now: Date, short: Bool) -> String {
   let length = short ? window.shortLabel : window.lengthCaption
-  return "\(length) · \(TimeLeft.text(until: window.resetsAt, now: now) ?? "reset")"
+  return "\(length) · \(window.timeLeft(at: now))"
 }
 
 /// A whole percent with its sign set smaller, "31%", rolling between values. "—" when there is

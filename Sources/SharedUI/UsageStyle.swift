@@ -38,7 +38,10 @@ func wholePercent(_ usedPercent: Double) -> Int {
 func windowHelp(_ window: UsageWindow, now: Date, calendar: Calendar, locale: Locale) -> String {
   let length = window.lengthCaption
   guard let used = window.usedPercent(at: now) else { return "\(length): reset since this reading" }
-  let resets = ShortTime.text(window.resetsAt, now: now, calendar: calendar, locale: locale)
+  guard let resetsAt = window.resetsAt else {
+    return "\(length): \(percentText(used)) used, starts with the next request"
+  }
+  let resets = ShortTime.text(resetsAt, now: now, calendar: calendar, locale: locale)
   return "\(length): \(percentText(used)) used, resets \(resets)"
 }
 
