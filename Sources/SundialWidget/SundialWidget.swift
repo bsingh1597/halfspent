@@ -19,10 +19,14 @@ struct SundialWidget: Widget {
 /// budget. Between saves, the widget redraws itself: every 5 minutes, so the time left counts
 /// down, and at each reset, so that window shows "—". Five minutes is as close as Apple's
 /// "Keeping a widget up to date" asks timeline entries to be.
+///
+/// WidgetKit archives every entry's drawing and refuses an oversized timeline, which leaves the
+/// widget blank. Six full dials take about 320 KB an entry: 76 entries, 23.8 MB, were refused,
+/// and 12 entries, 3.8 MB, were accepted. Apple doesn't document the limit.
 struct BoardTimeline: TimelineProvider {
   private static let step: TimeInterval = 5 * 60
   /// After this, WidgetKit asks for the next timeline, which reads the latest board.
-  private static let span: TimeInterval = 6 * 60 * 60
+  private static let span: TimeInterval = 60 * 60
 
   func placeholder(in context: Context) -> BoardEntry {
     BoardEntry(date: .now, content: BoardEntry.loadContent())
