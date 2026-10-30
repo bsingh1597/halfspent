@@ -3,7 +3,7 @@ import UsageCore
 
 /// Sample data for the snapshots and the layout check.
 enum PreviewBoard {
-  /// 3 Claude and 2 Codex accounts: low usage with a per-model week, warning, critical, a
+  /// 3 Claude and 2 Codex accounts, renamed: low usage with a per-model week, warning, critical, a
   /// sign-out that keeps an older reading, and a failed read that keeps an older reading.
   /// Codex reports one weekly window, as the CLI does for these plans. Every time is a whole
   /// number of minutes from `now`.
@@ -13,10 +13,15 @@ enum PreviewBoard {
     let day = 24.0 * 60
     func hours(_ hours: Double) -> TimeInterval { hours * 60 * 60 }
     let week = hours(7 * 24)
+    func named(_ name: String, _ provider: Provider, _ folder: String) throws -> Account {
+      var account = try Account(id: UUID(), provider: provider, folder: folder)
+      account.name = name
+      return account
+    }
 
     return Board(accounts: [
       AccountStatus(
-        account: try Account(id: UUID(), provider: .claude, folder: "claude-1"),
+        account: try named("Work", .claude, "claude-1"),
         reading: Reading(
           email: "jordan@example.com",
           windows: [
@@ -32,7 +37,7 @@ enum PreviewBoard {
           fetchedAt: ago(2)),
         failure: nil),
       AccountStatus(
-        account: try Account(id: UUID(), provider: .claude, folder: "claude-2"),
+        account: try named("Personal", .claude, "claude-2"),
         reading: Reading(
           email: "jordan.lee@example.com",
           windows: [
@@ -44,7 +49,7 @@ enum PreviewBoard {
           fetchedAt: ago(2)),
         failure: nil),
       AccountStatus(
-        account: try Account(id: UUID(), provider: .claude, folder: "claude-3"),
+        account: try named("Side Gig", .claude, "claude-3"),
         reading: Reading(
           email: "jlee@example.com",
           windows: [
@@ -56,7 +61,7 @@ enum PreviewBoard {
           fetchedAt: ago(2 * day)),
         failure: .notSignedIn),
       AccountStatus(
-        account: try Account(id: UUID(), provider: .codex, folder: "codex-1"),
+        account: try named("Work", .codex, "codex-1"),
         reading: Reading(
           email: "sam@example.com",
           windows: [
@@ -66,7 +71,7 @@ enum PreviewBoard {
           fetchedAt: ago(2)),
         failure: nil),
       AccountStatus(
-        account: try Account(id: UUID(), provider: .codex, folder: "codex-2"),
+        account: try named("Personal", .codex, "codex-2"),
         reading: Reading(
           email: "sam.k@example.com",
           windows: [
