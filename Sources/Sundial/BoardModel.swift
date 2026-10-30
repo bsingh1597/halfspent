@@ -92,26 +92,22 @@ final class BoardModel {
     let environment = await loadEnvironment()
     let homes = homes
     let accounts = board.accounts.map(\.account)
-    let results = await withTaskGroup(of: (UUID, Result<Reading, ReadFailure>).self) { group in
+    await withTaskGroup(of: (UUID, Result<Reading, ReadFailure>).self) { group in
       for account in accounts {
         group.addTask {
           (account.id, await Self.read(account, home: homes.home(of: account), environment))
         }
       }
-      var results: [UUID: Result<Reading, ReadFailure>] = [:]
-      for await (id, result) in group { results[id] = result }
-      return results
-    }
-
-    for index in board.accounts.indices {
-      switch results[board.accounts[index].id] {
-      case .success(let reading)?:
-        board.accounts[index].reading = reading
-        board.accounts[index].failure = nil
-      case .failure(let reason)?:
-        board.accounts[index].failure = reason
-      case nil:
-        break  // Added while this refresh was running; the next one reads it.
+      // Each dial takes its result as its read ends, so one slow CLI holds back no other dial.
+      for await (id, result) in group {
+        guard let index = board.accounts.firstIndex(where: { $0.id == id }) else { continue }
+        switch result {
+        case .success(let reading):
+          board.accounts[index].reading = reading
+          board.accounts[index].failure = nil
+        case .failure(let reason):
+          board.accounts[index].failure = reason
+        }
       }
     }
     saveBoard()

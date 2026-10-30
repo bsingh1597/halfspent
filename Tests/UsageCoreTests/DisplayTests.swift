@@ -115,8 +115,6 @@ struct DisplayTests {
 
     #expect(idle.usedPercent(at: now) == 0)
     #expect(idle.timeLeft(at: now) == "idle")
-    #expect(window("Session", 40, resetsInMinutes: 200).timeLeft(at: now) == "3h 20m")
-    #expect(window("Session", 40, resetsInMinutes: -1).timeLeft(at: now) == "reset")
   }
 
   @Test func theMenuBarFigureIsTheChosenDialsMainPercent() throws {
@@ -297,12 +295,12 @@ struct DisplayTests {
     (3450, "2d 9h"),
   ])
   func timeLeftReadsInTheLargestTwoUnits(minutes: Double, text: String) {
-    #expect(TimeLeft.text(until: now.addingTimeInterval(minutes * 60), now: now) == text)
+    #expect(window("Session", 1, resetsInMinutes: minutes).timeLeft(at: now) == text)
   }
 
-  @Test func noTimeIsLeftOnceTheWindowHasReset() {
-    #expect(TimeLeft.text(until: now, now: now) == nil)
-    #expect(TimeLeft.text(until: now.addingTimeInterval(-60), now: now) == nil)
+  @Test func timeLeftReadsResetOnceTheWindowHasReset() {
+    #expect(window("Session", 1, resetsInMinutes: 0).timeLeft(at: now) == "reset")
+    #expect(window("Session", 1, resetsInMinutes: -1).timeLeft(at: now) == "reset")
   }
 
   @Test(arguments: [

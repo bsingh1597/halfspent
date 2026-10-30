@@ -61,6 +61,7 @@ struct ClaudeUsageParserTests {
     "Current session: 3% used · resets Oct 21 at 6:40pm (Mars/Olympus_Mons)",
     "Current session: 3% used · resets in 2h",
     "Current session: <1% used · resets Oct 21 at 6:40pm (America/New_York)",
+    "Current week (all models): 19% used",
   ])
   func usedLineThatDoesNotParseFailsNamingIt(line: String) {
     let readable = "Current week (Fable): 4% used · resets Oct 23 at 3am (America/New_York)"

@@ -56,11 +56,18 @@ extension UsageWindow {
     return resetsAt > now ? usedPercent : nil
   }
 
-  /// What a dial prints for the time left: "3h 20m", "reset" once the window has reset, or
-  /// "idle" while it hasn't started.
+  /// What a dial prints for the time left: "47m", "3h 20m" or "2d 9h", to the minute and
+  /// rounded up so a window about to reset never reads "0m"; "reset" once it has reset; "idle"
+  /// while it hasn't started.
   public func timeLeft(at now: Date) -> String {
     guard let resetsAt else { return "idle" }
-    return TimeLeft.text(until: resetsAt, now: now) ?? "reset"
+    let seconds = resetsAt.timeIntervalSince(now)
+    guard seconds > 0 else { return "reset" }
+    let minutes = Int((seconds / 60).rounded(.up))
+    let (days, hours) = (minutes / (24 * 60), minutes / 60 % 24)
+    if days > 0 { return hours > 0 ? "\(days)d \(hours)h" : "\(days)d" }
+    if minutes >= 60 { return minutes % 60 > 0 ? "\(hours)h \(minutes % 60)m" : "\(hours)h" }
+    return "\(minutes)m"
   }
 
   /// The small label a subdial carries: the model of a per-model window ("Fable"), otherwise the
@@ -104,20 +111,6 @@ extension Reading {
     let main = windows.filter { $0.model == nil }.max(by: longer) ?? windows.max(by: longer)
     guard let main else { return nil }
     return DialLayout(main: main, subdials: windows.filter { $0 != main })
-  }
-}
-
-public enum TimeLeft {
-  /// "47m", "3h 20m", "2d 9h": the time until `date`, to the minute, rounded up so a window
-  /// about to reset never reads "0m". Nil once `date` has passed.
-  public static func text(until date: Date, now: Date) -> String? {
-    let seconds = date.timeIntervalSince(now)
-    guard seconds > 0 else { return nil }
-    let minutes = Int((seconds / 60).rounded(.up))
-    let (days, hours) = (minutes / (24 * 60), minutes / 60 % 24)
-    if days > 0 { return hours > 0 ? "\(days)d \(hours)h" : "\(days)d" }
-    if minutes >= 60 { return minutes % 60 > 0 ? "\(hours)h \(minutes % 60)m" : "\(hours)h" }
-    return "\(minutes)m"
   }
 }
 

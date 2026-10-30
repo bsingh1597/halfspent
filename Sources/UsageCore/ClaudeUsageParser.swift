@@ -46,6 +46,9 @@ public enum ClaudeUsageParser {
       guard let percent = Double(percentText) else {
         throw .failed("Unreadable percent in Claude usage line: \(line)")
       }
+      guard resetText != nil || percent == 0 else {
+        throw .failed("Claude usage line has usage but no reset time: \(line)")
+      }
       var resetsAt: Date?
       if let resetText, let zoneText {
         guard let timeZone = TimeZone(identifier: String(zoneText)) else {

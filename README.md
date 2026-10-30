@@ -17,7 +17,7 @@ There isn't one number per account, either. Claude has a 5-hour session limit, a
 - **The number you care about, in the menu bar.** Pick one account, and its figure sits next to the menu bar icon.
 - **Widgets.** Medium, large, and extra large desktop widgets show the same dials.
 - **Fresh numbers.** Sundial reads every account every 5 minutes (or 1, 15, or 30), and again the moment any limit resets.
-- **Names you choose.** A dial shows the email's name by default. When two accounts share a name on different domains, Sundial adds the domain. Right-click a dial to rename it.
+- **Names you choose.** A dial shows the email's name by default. When two accounts of the same provider share a name on different domains, Sundial adds the domain. Right-click a dial to rename it.
 
 <p align="center"><img src="docs/widget-medium.png" width="364" alt="The medium widget: one row of small dials"> <img src="docs/widget-large.png" width="364" alt="The large widget: the full board"></p>
 
