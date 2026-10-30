@@ -11,12 +11,16 @@ XCODEBUILD := xcodebuild -project $(PROJECT) -configuration Debug \
 generate:
 	xcodegen generate --quiet
 
+# A Debug build registers its widget, which the widget gallery would then offer beside the
+# installed one.
 build: generate
 	$(XCODEBUILD) -scheme Sundial build
+	-pluginkit -r "$(APP)/Contents/PlugIns/SundialWidget.appex"
 
 # Hermetic: never starts claude or codex.
 test: generate
 	$(XCODEBUILD) -scheme Sundial test
+	-pluginkit -r "$(APP)/Contents/PlugIns/SundialWidget.appex"
 
 # Starts the real claude and codex, logout included, against new empty homes under $TMPDIR.
 test-live: generate
@@ -44,12 +48,18 @@ run: build
 	open "$(APP)"
 
 ARCHIVE := build/Sundial.xcarchive
+ARCHIVED_APP := $(abspath $(DERIVED))/Build/Intermediates.noindex/ArchiveIntermediates/Sundial/InstallationBuildProductsLocation/Applications/Sundial.app
+LSREGISTER := /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 
 # Archives Release, which builds the app alone, copies it into /Applications and opens it. The
-# Debug copy's widget is unregistered so the widget gallery offers only the installed one.
+# Debug copy's widget is unregistered so the widget gallery offers only the installed one. The
+# archive's intermediate copy is forgotten too: it shares the installed id, and macOS removes
+# the widget from the desktop when it finds a record of that id with no app behind it.
 install: generate
 	xcodebuild -project $(PROJECT) -scheme Sundial -derivedDataPath $(DERIVED) \
 		-allowProvisioningUpdates -archivePath $(ARCHIVE) archive
+	-$(LSREGISTER) -u "$(ARCHIVED_APP)/Contents/PlugIns/SundialWidget.appex"
+	-$(LSREGISTER) -u "$(ARCHIVED_APP)"
 	-pkill -x "Sundial"
 	-pkill -x "SundialWidget"
 	-pluginkit -r "$(APP)/Contents/PlugIns/SundialWidget.appex"
