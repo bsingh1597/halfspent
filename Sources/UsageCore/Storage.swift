@@ -68,7 +68,9 @@ public struct AccountHomes: Sendable {
 
   /// Creates the account's home and its `login.command`, numbered past every folder already in
   /// `existing` or on disk, since a folder left on disk may hold another login.
-  public func createAccount(provider: Provider, existing: [Account]) throws -> Account {
+  public func createAccount(provider: Provider, existing: [Account]) throws(StorageError)
+    -> Account
+  {
     try createDirectory(root, intermediate: true)
     let onDisk: [String]
     do {

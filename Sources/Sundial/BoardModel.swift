@@ -116,6 +116,7 @@ final class BoardModel {
   }
 
   func addAccount(provider: Provider) {
+    guard accountsUnreadable == nil else { return }
     do {
       let account = try homes.createAccount(
         provider: provider, existing: board.accounts.map(\.account))
