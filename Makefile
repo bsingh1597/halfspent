@@ -40,6 +40,7 @@ format:
 
 run: build
 	-pkill -x "Sundial"
+	-pkill -x "SundialWidget"
 	open "$(APP)"
 
 ARCHIVE := build/Sundial.xcarchive
@@ -50,6 +51,7 @@ install: generate
 	xcodebuild -project $(PROJECT) -scheme Sundial -derivedDataPath $(DERIVED) \
 		-allowProvisioningUpdates -archivePath $(ARCHIVE) archive
 	-pkill -x "Sundial"
+	-pkill -x "SundialWidget"
 	-pluginkit -r "$(APP)/Contents/PlugIns/SundialWidget.appex"
 	rm -rf "/Applications/Sundial.app"
 	cp -R "$(ARCHIVE)/Products/Applications/Sundial.app" "/Applications/Sundial.app"

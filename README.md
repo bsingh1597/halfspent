@@ -31,7 +31,7 @@ The picture above is sample data, and it shows most of what a dial can tell you.
 | Claude **Work**, 31% | This account has used 31% of its weekly limit, and the limit resets in 4d 6h. The ticks around the edge light up to the same 31%. The two small dials hold the 5-hour limit and the weekly Fable limit, each with its own countdown. |
 | Claude **Personal**, orange 5h dial | The week is fine at 58%, but this session is at 76%. Any dial turns orange at 70%. |
 | Codex **Work**, red | 94% of the week is gone, with more than a day to go. Any dial turns red at 90%. Use another account. |
-| Codex **Personal**, dimmed, "as of 12:57 PM" | The latest read failed, so the dial shows the last good reading and when Sundial took it. Hover over the dial to see why the read failed. |
+| Codex **Personal**, dimmed, "as of 1:23 PM" | The latest read failed, so the dial shows the last good reading and when Sundial took it. Hover over the dial to see why the read failed. |
 | Claude **Side Gig**, Sign In | This account is signed out. Click **Sign In** to fix that. |
 
 Two more states don't appear in the picture. "0%" over "idle" means a 5-hour window hasn't started, and your next request starts it. "—" over "reset" means the limit has reset since the last reading, and Sundial is already reading it again.
@@ -42,7 +42,8 @@ Two more states don't appear in the picture. "0%" over "idle" means a 5-hour win
 
 - **Desktop widgets.** The medium widget gives each account one small dial, showing whichever of its limits is closest to full. The large and extra large widgets show the full board.
 - **A figure in the menu bar.** Pick one account, and its number sits next to the gauge icon.
-- **Numbers that keep up.** Sundial reads every account every 5 minutes (or 1, 15, or 30), and again the moment any limit resets.
+- **Numbers that keep up.** Sundial reads every account every 5 minutes (or 1, 15, or 30), and again the moment any limit resets. The menu shows each read at once. macOS decides how often a widget may reload, typically every 15 to 60 minutes, so the widget can lag behind the menu.
+- **A refresh button on the widget.** Click the arrow in the widget's corner, and Sundial reads every account and redraws the widget right away, whatever macOS has allowed so far.
 - **Names you choose.** A dial shows the name from the account's email until you rename it. When two accounts of the same provider share a name on different domains, Sundial adds the domain.
 - **A size you choose.** Drag the grip in the board's corner to scale it from 70% to 150%.
 

@@ -1,3 +1,4 @@
+import AppIntents
 import SwiftUI
 import UsageCore
 import WidgetKit
@@ -32,6 +33,29 @@ struct BoardWidgetView: View {
   }
 }
 
+/// When the board was read, with the same refresh button as the menu's.
+private struct WidgetFooter: View {
+  let updatedAt: Date?
+
+  static let height: CGFloat = 14
+
+  var body: some View {
+    HStack {
+      if let updatedAt {
+        UpdatedText(updatedAt: updatedAt).invalidatableContent()
+      }
+      Spacer()
+      Button(intent: RefreshIntent()) {
+        Image(systemName: "arrow.clockwise")
+      }
+      .buttonStyle(.plain)
+    }
+    .font(.caption2)
+    .foregroundStyle(.secondary)
+    .frame(height: Self.height)
+  }
+}
+
 private struct Message: View {
   let text: String
 
@@ -57,7 +81,6 @@ private struct DialBoard: View {
   /// in its compact form.
   private static let fullDialMinimum: CGFloat = 88
   private static let captionHeight: CGFloat = 12
-  private static let footerHeight: CGFloat = 12
   private static let spacing: CGFloat = 6
 
   var body: some View {
@@ -85,12 +108,7 @@ private struct DialBoard: View {
           sections
         }
         Spacer(minLength: 0)
-        if let updatedAt = board.updatedAt {
-          UpdatedText(updatedAt: updatedAt)
-            .font(.caption2)
-            .foregroundStyle(.secondary)
-            .frame(height: Self.footerHeight)
-        }
+        WidgetFooter(updatedAt: board.updatedAt)
       }
     }
   }
@@ -106,7 +124,7 @@ private struct DialBoard: View {
       sideBySide ? rows.map(\.count).max() ?? 1 : rows.map(\.count).reduce(0, +))
     let sections = CGFloat(sideBySide ? 1 : counts.count)
     let fixed =
-      sections * (captionHeight + spacing) + footerHeight
+      sections * (captionHeight + spacing) + WidgetFooter.height
       + (rowCount - 1) * spacing + rowCount * 26
     let acrossLimit = size.width / widest / DialCell.widthRatio
     let downLimit = (size.height - fixed) / max(rowCount, 1) / 1.15
@@ -128,22 +146,25 @@ private struct DialStrip: View {
         0,
         min(
           geometry.size.width / max(count, 1) / DialCell.widthRatio,
-          (geometry.size.height - 30) / 1.1))
-      HStack(spacing: 0) {
-        ForEach(Array(groups.enumerated()), id: \.element.provider) { index, group in
-          if index > 0 {
-            Rectangle().fill(.separator).frame(width: 1, height: diameter * 0.8)
-          }
-          ForEach(group.statuses) { status in
-            DialCell(
-              status: status, name: board.displayName(of: status), now: now, diameter: diameter,
-              compact: true
-            )
-            .frame(maxWidth: .infinity)
+          (geometry.size.height - 30 - WidgetFooter.height) / 1.1))
+      VStack(spacing: 0) {
+        HStack(spacing: 0) {
+          ForEach(Array(groups.enumerated()), id: \.element.provider) { index, group in
+            if index > 0 {
+              Rectangle().fill(.separator).frame(width: 1, height: diameter * 0.8)
+            }
+            ForEach(group.statuses) { status in
+              DialCell(
+                status: status, name: board.displayName(of: status), now: now, diameter: diameter,
+                compact: true
+              )
+              .frame(maxWidth: .infinity)
+            }
           }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        WidgetFooter(updatedAt: board.updatedAt)
       }
-      .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
   }
 }
