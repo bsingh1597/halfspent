@@ -45,9 +45,14 @@ private struct WidgetFooter: View {
         UpdatedText(updatedAt: updatedAt).invalidatableContent()
       }
       Spacer()
+      // The padding widens what a click can hit, around an 11 pt icon, without moving anything.
       Button(intent: RefreshIntent()) {
-        Image(systemName: "arrow.clockwise")
+        Label("Refresh Now", systemImage: "arrow.clockwise")
+          .padding(8)
+          .contentShape(.rect)
+          .padding(-8)
       }
+      .labelStyle(.iconOnly)
       .buttonStyle(.plain)
     }
     .font(.caption2)

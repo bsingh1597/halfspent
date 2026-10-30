@@ -148,6 +148,17 @@ extension Board {
       .sorted()
   }
 
+  /// When a widget redraws: often for the first hour, hourly up to 6 hours in case a reload is
+  /// late, and at each reset in that span. Each date costs a timeline entry, and WidgetKit leaves
+  /// a widget blank when it refuses an oversized timeline, so this stays short.
+  public func redrawDates(from now: Date) -> [Date] {
+    let hour: TimeInterval = 60 * 60
+    let end = now.addingTimeInterval(6 * hour)
+    let firstHour = stride(from: now, to: now.addingTimeInterval(hour), by: hour / 6)
+    let hourly = stride(from: now.addingTimeInterval(hour), to: end, by: hour)
+    return Set(firstHour).union(hourly).union(resetTimes(after: now).filter { $0 < end }).sorted()
+  }
+
   /// When to read every account again: `interval` after `now`, or at the first reset before
   /// then, so no surface keeps showing a window that has reset.
   public func nextRefresh(after now: Date, every interval: TimeInterval) -> Date {

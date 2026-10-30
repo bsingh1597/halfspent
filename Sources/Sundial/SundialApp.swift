@@ -8,7 +8,7 @@ struct SundialApp: App {
   init() {
     let model = BoardModel()
     model.start()
-    RefreshIntent.action = { try await model.refreshOnceFree() }
+    RefreshIntent.action = { try await model.refreshOrWait() }
     _model = State(initialValue: model)
   }
 

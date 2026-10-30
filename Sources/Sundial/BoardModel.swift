@@ -115,10 +115,11 @@ final class BoardModel {
     restartRefreshLoop()
   }
 
-  /// For the widget's refresh button, which must not return until fresh numbers are saved.
-  func refreshOnceFree() async throws {
+  /// For the widget's refresh button, which must not return until fresh numbers are saved. A
+  /// read already running will save them, so clicks during it don't read again.
+  func refreshOrWait() async throws {
+    guard isBusy else { return await refresh() }
     while isBusy { try await Task.sleep(for: .milliseconds(200)) }
-    await refresh()
   }
 
   func addAccount(provider: Provider) {

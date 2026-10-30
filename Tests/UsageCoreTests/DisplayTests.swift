@@ -274,6 +274,28 @@ struct DisplayTests {
     #expect(Board(accounts: []).nextRefresh(after: now, every: 300) == now.addingTimeInterval(300))
   }
 
+  @Test func aWidgetRedrawsOnItsScheduleAndAtEachResetInThatSpan() throws {
+    let resetting = Board(accounts: [
+      AccountStatus(
+        account: try account("claude-1"),
+        reading: reading(
+          "a@example.com",
+          [
+            window("Session", 1, resetsInMinutes: 47),
+            window("Week", 1, resetsInMinutes: 360),
+          ]),
+        failure: nil)
+    ])
+    let schedule: [Double] = [0, 10, 20, 30, 40, 50, 60, 120, 180, 240, 300]
+
+    #expect(
+      Board(accounts: []).redrawDates(from: now) == schedule.map { now.addingTimeInterval($0 * 60) }
+    )
+    #expect(
+      resetting.redrawDates(from: now)
+        == (schedule + [47]).sorted().map { now.addingTimeInterval($0 * 60) })
+  }
+
   @Test(arguments: [
     (300.0, "5 hours", "5h"), (10080, "7 days", "7d"), (1440, "1 day", "1d"), (60, "1 hour", "1h"),
     (20, "20 minutes", "20m"),
