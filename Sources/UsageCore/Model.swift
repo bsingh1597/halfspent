@@ -62,14 +62,15 @@ public struct Account: Codable, Identifiable, Hashable, Sendable {
 }
 
 public struct UsageWindow: Codable, Hashable, Sendable {
-  /// The CLI's own name for the window ("Current session"), shown only when its length is
-  /// unknown.
+  /// The CLI's own name for the window, Claude's meter kind ("weekly_all") or Codex's limit id,
+  /// shown only when its length is unknown.
   public let title: String
-  /// The model a per-model limit covers ("Fable"). Nil for a limit every model draws on.
+  /// What a scoped limit covers, by the CLI's name for it: a model ("Fable"), or for Claude a
+  /// surface. Nil for a limit every model draws on.
   public let model: String?
   /// 0...100 exactly as the CLI reports it.
   public let usedPercent: Double
-  /// Nil while the window hasn't started: Claude prints no reset for a 5-hour window until the
+  /// Nil while the window hasn't started: Claude reports no reset for a 5-hour window until the
   /// next request opens one.
   public let resetsAt: Date?
   /// The window's length in seconds. Nil when neither the CLI nor its documentation says.

@@ -36,13 +36,12 @@ private func readClaude(home: URL, env: CLIEnvironment) async throws(ReadFailure
     fromAuthStatus: try await CLIProcess.run(authStatus).requireStdout(of: authStatus))
 
   let usage = try env.invocation(
-    of: cli, ["-p", "/usage", "--output-format", "json", "--no-session-persistence"],
+    of: cli,
+    ["-p", "/usage", "--output-format", "stream-json", "--verbose", "--no-session-persistence"],
     home: home)
-  let usageOutput = try await CLIProcess.run(usage).requireStdout(of: usage)
-  let fetchedAt = Date.now
   let windows = try ClaudeUsageParser.windows(
-    from: try ClaudeUsageParser.result(fromUsageOutput: usageOutput), now: fetchedAt)
-  return Reading(email: email, windows: windows, fetchedAt: fetchedAt)
+    fromUsageStream: try await CLIProcess.run(usage).requireStdout(of: usage))
+  return Reading(email: email, windows: windows, fetchedAt: .now)
 }
 
 private func readCodex(home: URL, env: CLIEnvironment) async throws(ReadFailure) -> Reading {

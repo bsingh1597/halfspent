@@ -1,7 +1,7 @@
 name: Sundial
 options:
   deploymentTarget:
-    macOS: "15.0"
+    macOS: "26.0"
   createIntermediateGroups: true
 settings:
   base:
@@ -35,6 +35,11 @@ targets:
         INFOPLIST_KEY_LSUIElement: YES
         INFOPLIST_KEY_CFBundleDisplayName: Sundial
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+      # A Debug build must not share the installed app's id: macOS can then drop the widget from
+      # the desktop. The app group stays the same, so Debug reads the same board.
+      configs:
+        Debug:
+          PRODUCT_BUNDLE_IDENTIFIER: com.bipul.Sundial.debug
   SundialWidget:
     type: app-extension
     platform: macOS
@@ -48,6 +53,9 @@ targets:
         CODE_SIGN_ENTITLEMENTS: Sources/SundialWidget/SundialWidget.entitlements
         INFOPLIST_FILE: Sources/SundialWidget/Info.plist
         INFOPLIST_KEY_CFBundleDisplayName: Sundial
+      configs:
+        Debug:
+          PRODUCT_BUNDLE_IDENTIFIER: com.bipul.Sundial.debug.Widget
   UsageCoreTests:
     type: bundle.unit-test
     platform: macOS

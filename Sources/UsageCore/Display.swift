@@ -168,8 +168,11 @@ extension Board {
 
 public enum ShortTime {
   /// "6:40 PM" on `now`'s day, "Thu 3 AM" on another day. A 12-hour clock drops ":00", a 24-hour
-  /// clock keeps it, since "03" alone doesn't read as a time.
+  /// clock keeps it, since "03" alone doesn't read as a time. The time is rounded to the nearest
+  /// minute, because Claude stamps a reset up to a second either side of the minute it falls on.
   public static func text(_ date: Date, now: Date, calendar: Calendar, locale: Locale) -> String {
+    let date = Date(
+      timeIntervalSinceReferenceDate: (date.timeIntervalSinceReferenceDate / 60).rounded() * 60)
     let style = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone)
     let twelveHour = [.oneToTwelve, .zeroToEleven].contains(locale.hourCycle)
     let time =
