@@ -4,115 +4,135 @@ import Testing
 @testable import UsageCore
 
 struct ClaudeUsageParserTests {
-  let capturedAt: Date
+  let week: TimeInterval = 7 * 24 * 60 * 60
 
-  init() throws {
-    capturedAt = try utc("2026-10-21T20:00:00Z")
+  /// A `/usage` stream whose report holds `limits`, a JSON array.
+  func stream(limits: String) -> String {
+    """
+    {"type":"system","subtype":"init"}
+    {"type":"assistant","usage_report":{"rate_limits":{"limits":\(limits)}}}
+    {"type":"result","subtype":"success","is_error":false,"result":"Text for people"}
+    """
   }
 
-  @Test func maxFixtureYieldsSessionWeekAndModelWindowsInNewYorkTime() throws {
+  @Test func signedInStreamGivesEachLimitInTheServersOrder() throws {
     let windows = try ClaudeUsageParser.windows(
-      from: Fixture.text("claude-usage-max.txt"), now: capturedAt)
+      fromUsageStream: Fixture.text("claude-usage-signed-in.jsonl"))
+
+    #expect(windows.map(\.title) == ["weekly_all", "weekly_scoped"])
+    #expect(windows.map(\.model) == [nil, "Fable"])
+    #expect(windows.map(\.usedPercent) == [55, 0])
+    #expect(windows.map(\.duration) == [week, week])
+    let reset = try utc("2026-12-17T13:00:00Z")
+    let millisecondsPastReset = try windows.map {
+      (try #require($0.resetsAt).timeIntervalSince(reset) * 1000).rounded()
+    }
+    #expect(millisecondsPastReset == [327, 0])
+  }
+
+  @Test func rowsOfKindsNotSeenYetAreReadByTheirGroup() throws {
+    let windows = try ClaudeUsageParser.windows(
+      fromUsageStream: stream(
+        limits: """
+          [{"kind":"session","group":"session","percent":12.5,"resets_at":"2026-12-14T20:00:00Z",\
+          "scope":null,"severity":"warning","headline":true},\
+          {"kind":"monthly_scoped","group":"monthly","percent":40,\
+          "resets_at":"2027-01-01T00:00:00Z",\
+          "scope":{"model":null,"surface":{"display_name":"Claude Code"}}}]
+          """))
 
     #expect(
       windows == [
         UsageWindow(
-          title: "Current session", usedPercent: 3, resetsAt: try utc("2026-10-21T22:40:00Z"),
+          title: "session", usedPercent: 12.5, resetsAt: try utc("2026-12-14T20:00:00Z"),
           duration: 5 * 60 * 60),
         UsageWindow(
-          title: "Current week (all models)", usedPercent: 19,
-          resetsAt: try utc("2026-10-23T07:00:00Z"), duration: 7 * 24 * 60 * 60),
-        UsageWindow(
-          title: "Current week (Fable)", model: "Fable", usedPercent: 4,
-          resetsAt: try utc("2026-10-23T07:00:00Z"), duration: 7 * 24 * 60 * 60),
+          title: "monthly_scoped", model: "Claude Code", usedPercent: 40,
+          resetsAt: try utc("2027-01-01T00:00:00Z"), duration: nil),
       ])
   }
 
   @Test func aSessionThatHasNotStartedHasNoResetTime() throws {
     let windows = try ClaudeUsageParser.windows(
-      from: """
-        Current session: 0% used
-        Current week (all models): 61% used · resets Oct 30 at 3am (America/New_York)
-        """, now: capturedAt)
+      fromUsageStream: stream(
+        limits: #"[{"kind":"session","group":"session","percent":0,"resets_at":null}]"#))
 
-    #expect(windows.map(\.title) == ["Current session", "Current week (all models)"])
-    #expect(windows.map(\.usedPercent) == [0, 61])
-    #expect(windows.map(\.resetsAt) == [nil, try utc("2026-10-30T07:00:00Z")])
-    let hours: [TimeInterval] = [5, 7 * 24]
-    #expect(windows.map(\.duration) == hours.map { $0 * 60 * 60 })
-  }
-
-  @Test func signedOutOutputFailsQuotingTheOutput() throws {
-    let output = try Fixture.text("claude-usage-signed-out.txt")
-
-    let failure = #expect(throws: ReadFailure.self) {
-      try ClaudeUsageParser.windows(from: output, now: capturedAt)
-    }
-
-    let message = try #require(failedMessage(failure))
-    #expect(message.contains("Total cost:"))
-  }
-
-  /// A readable line sits beside each, so dropping the bad line would still yield a window.
-  @Test(arguments: [
-    "Current session: 3% used · resets tomorrow at noon (America/New_York)",
-    "Current session: 3% used · resets Oct 21 at 6:40 (America/New_York)",
-    "Current session: 3% used · resets Oct 21 at 13pm (America/New_York)",
-    "Current session: 3% used · resets Oct 21 at 6:40pm (Mars/Olympus_Mons)",
-    "Current session: 3% used · resets in 2h",
-    "Current session: <1% used · resets Oct 21 at 6:40pm (America/New_York)",
-    "Current week (all models): 19% used",
-  ])
-  func usedLineThatDoesNotParseFailsNamingIt(line: String) {
-    let readable = "Current week (Fable): 4% used · resets Oct 23 at 3am (America/New_York)"
-
-    let failure = #expect(throws: ReadFailure.self) {
-      try ClaudeUsageParser.windows(from: "Header\n\n\(readable)\n\(line)\n", now: capturedAt)
-    }
-
-    #expect(failedMessage(failure)?.contains(line) == true)
-  }
-
-  @Test func resetInJanuaryReadInDecemberRollsIntoNextYear() throws {
-    let lastWeekOfYear = try utc("2026-12-30T15:00:00Z")
-
-    let windows = try ClaudeUsageParser.windows(
-      from: "Current week (all models): 50% used · resets Jan 2 at 3am (America/New_York)",
-      now: lastWeekOfYear)
-
-    #expect(windows.map(\.resetsAt) == [try utc("2027-01-02T08:00:00Z")])
-  }
-
-  @Test func midnightNoonAndFractionalPercentsParse() throws {
-    let windows = try ClaudeUsageParser.windows(
-      from: """
-        Current session: 12.5% used · resets Oct 22 at 12am (America/New_York)
-        Current week (all models): 0% used · resets Oct 22 at 12:15pm (Europe/London)
-        """,
-      now: capturedAt)
-
-    #expect(windows.map(\.usedPercent) == [12.5, 0])
-    #expect(
-      windows.map(\.resetsAt) == [try utc("2026-10-22T04:00:00Z"), try utc("2026-10-22T11:15:00Z")]
-    )
+    #expect(windows.map(\.resetsAt) == [nil])
+    #expect(windows.map(\.duration) == [5 * 60 * 60])
   }
 
   @Test(
     arguments: [
-      ("Current session", nil, 5 * 60 * 60),
-      ("Current week (all models)", nil, 7 * 24 * 60 * 60),
-      ("Current week (Sonnet)", "Sonnet", 7 * 24 * 60 * 60),
-      ("Extra usage", nil, nil),
-    ] as [(String, String?, TimeInterval?)])
-  func labelsGiveTheirModelAndDocumentedLength(
-    label: String, model: String?, duration: TimeInterval?
-  ) throws {
-    let windows = try ClaudeUsageParser.windows(
-      from: "\(label): 1% used · resets Oct 22 at 3am (America/New_York)", now: capturedAt)
+      (
+        #"[{"kind":"session","group":"session","percent":3,"resets_at":null}]"#,
+        "session at 3.0% with no reset time"
+      ),
+      (
+        #"[{"kind":"weekly_scoped","group":"weekly","percent":3,"resets_at":"2026-12-17T13:00:00Z","scope":{"model":null,"surface":null}}]"#,
+        "weekly_scoped limit scoped to nothing"
+      ),
+      (
+        #"[{"kind":"weekly_all","group":"weekly","percent":3,"resets_at":"Dec 17 at 8am"}]"#,
+        "ISO8601"
+      ),
+      (
+        #"[{"kind":"weekly_all","group":"weekly","percent":"3%","resets_at":"2026-12-17T13:00:00Z"}]"#,
+        "percent"
+      ),
+      ("[]", "reported no limits"),
+    ])
+  func limitsThatCannotBeShownFailTheReadSayingWhy(limits: String, reason: String) {
+    let failure = #expect(throws: ReadFailure.self) {
+      try ClaudeUsageParser.windows(fromUsageStream: stream(limits: limits))
+    }
 
-    #expect(windows.map(\.title) == [label])
-    #expect(windows.map(\.model) == [model])
-    #expect(windows.map(\.duration) == [duration])
+    #expect(failedMessage(failure)?.contains(reason) == true)
+  }
+
+  @Test func signedOutStreamHasNoReportAndFailsQuotingWhatTheCLIPrinted() throws {
+    let output = try Fixture.text("claude-usage-signed-out.jsonl")
+
+    let failure = #expect(throws: ReadFailure.self) {
+      try ClaudeUsageParser.windows(fromUsageStream: output)
+    }
+
+    let message = try #require(failedMessage(failure))
+    #expect(message.contains("no usage report"))
+    #expect(message.contains("Estimated cost:"))
+  }
+
+  @Test func reportWithoutRateLimitsFails() {
+    let output = """
+      {"type":"assistant","usage_report":{"session":{},"rate_limits":null}}
+      {"type":"result","is_error":false,"result":"Text for people"}
+      """
+
+    let failure = #expect(throws: ReadFailure.self) {
+      try ClaudeUsageParser.windows(fromUsageStream: output)
+    }
+
+    #expect(failedMessage(failure)?.contains("no rate limits") == true)
+  }
+
+  @Test func resultMarkedAsErrorFailsQuotingIt() {
+    let output = """
+      {"type":"system","subtype":"init"}
+      {"type":"result","is_error":true,"result":"Not logged in"}
+      """
+
+    let failure = #expect(throws: ReadFailure.self) {
+      try ClaudeUsageParser.windows(fromUsageStream: output)
+    }
+
+    #expect(failedMessage(failure)?.contains("Not logged in") == true)
+  }
+
+  @Test func streamThatIsNotJSONFailsQuotingIt() {
+    let failure = #expect(throws: ReadFailure.self) {
+      try ClaudeUsageParser.windows(fromUsageStream: "error: unknown option '--verbose'")
+    }
+
+    #expect(failedMessage(failure)?.contains("unknown option") == true)
   }
 
   @Test func signedOutAuthStatusIsNotSignedIn() {
@@ -142,22 +162,5 @@ struct ClaudeUsageParserTests {
     }
 
     #expect(failedMessage(failure)?.contains("zsh: command not found: claude") == true)
-  }
-
-  @Test func usageOutputGivesItsResultText() throws {
-    let output =
-      #"{"type":"result","subtype":"success","is_error":false,"result":"Total cost: $0"}"#
-
-    #expect(try ClaudeUsageParser.result(fromUsageOutput: output) == "Total cost: $0")
-  }
-
-  @Test func usageOutputMarkedAsErrorFails() {
-    let output = #"{"type":"result","is_error":true,"result":"Not logged in"}"#
-
-    let failure = #expect(throws: ReadFailure.self) {
-      try ClaudeUsageParser.result(fromUsageOutput: output)
-    }
-
-    #expect(failedMessage(failure)?.contains("Not logged in") == true)
   }
 }

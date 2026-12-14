@@ -14,7 +14,9 @@ func decodeJSON<Value: Decodable>(_ type: Value.Type, from output: String, comma
   throws(ReadFailure) -> Value
 {
   do {
-    return try JSONDecoder().decode(type, from: Data(output.utf8))
+    let decoder = JSONDecoder()
+    decoder.dateDecodingStrategy = .iso8601
+    return try decoder.decode(type, from: Data(output.utf8))
   } catch {
     throw .failed("\(command) printed unexpected output (\(describe(error))): \(excerpt(output))")
   }

@@ -196,11 +196,14 @@ struct DisplayTests {
 
   @Test func theAllModelsWeekLeadsTheDialAndTheOtherWindowsAreSubdials() throws {
     let claude = try ClaudeUsageParser.windows(
-      from: """
-        Current session: 3% used · resets Oct 21 at 6:40pm (America/New_York)
-        Current week (all models): 31% used · resets Oct 24 at 3am (America/New_York)
-        Current week (Fable): 8% used · resets Oct 24 at 3am (America/New_York)
-        """, now: now)
+      fromUsageStream: """
+        {"type":"assistant","usage_report":{"rate_limits":{"limits":[\
+        {"kind":"session","group":"session","percent":3,"resets_at":"2027-01-15T10:40:00Z"},\
+        {"kind":"weekly_all","group":"weekly","percent":31,"resets_at":"2027-01-18T08:00:00Z"},\
+        {"kind":"weekly_scoped","group":"weekly","percent":8,"resets_at":"2027-01-18T08:00:00Z",\
+        "scope":{"model":{"display_name":"Fable"}}}]}}}
+        {"type":"result","is_error":false,"result":"Text for people"}
+        """)
     let claudeLayout = try #require(reading("a@example.com", claude).dialLayout)
 
     #expect(claudeLayout.main.usedPercent == 31)
