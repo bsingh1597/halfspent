@@ -10,3 +10,4 @@ DerivedData/
 auth.json
 .credentials.json
 xcuserdata/
+Local.xcconfig

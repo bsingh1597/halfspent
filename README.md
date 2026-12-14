@@ -70,10 +70,10 @@ Sundial has no prebuilt download, so you build it yourself. You need:
 Then:
 
 1. Clone the repository.
-2. To sign with your own team, replace the team ID `LHJHJF2X3T` and the `com.bipul` prefix with your own. They appear in `project.yml`, both `.entitlements` files, and `BoardFile.appGroup` in `Sources/UsageCore/Storage.swift`. This command lists every place:
+2. Set your signing team. Copy the example settings, then open `Local.xcconfig` and fill in your team ID and a bundle prefix you control, such as `com.example`. Git ignores this file, so your team ID never ends up in a commit.
 
    ```sh
-   git grep -n -e LHJHJF2X3T -e com.bipul
+   cp Local.example.xcconfig Local.xcconfig
    ```
 
 3. Build and install:

@@ -11,9 +11,19 @@ public struct StorageError: LocalizedError, Sendable {
 }
 
 public enum BoardFile {
-  public static let appGroup = "LHJHJF2X3T.com.bipul.Sundial"
+  /// The app group the app and the widget both sign with, which the build writes into each one's
+  /// Info.plist from Local.xcconfig.
+  static func appGroup() throws(StorageError) -> String {
+    guard let group = Bundle.main.object(forInfoDictionaryKey: "SundialAppGroup") as? String,
+      !group.isEmpty
+    else {
+      throw StorageError("\(Bundle.main.bundlePath) has no SundialAppGroup in its Info.plist")
+    }
+    return group
+  }
 
   public static func url() throws(StorageError) -> URL {
+    let appGroup = try appGroup()
     guard
       let container = FileManager.default.containerURL(
         forSecurityApplicationGroupIdentifier: appGroup)

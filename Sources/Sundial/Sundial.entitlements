@@ -4,7 +4,7 @@
 <dict>
 	<key>com.apple.security.application-groups</key>
 	<array>
-		<string>LHJHJF2X3T.com.bipul.Sundial</string>
+		<string>$(SUNDIAL_APP_GROUP)</string>
 	</array>
 </dict>
 </plist>
