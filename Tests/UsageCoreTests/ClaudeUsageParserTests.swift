@@ -6,11 +6,13 @@ import Testing
 struct ClaudeUsageParserTests {
   let week: TimeInterval = 7 * 24 * 60 * 60
 
-  /// A `/usage` stream whose report holds `limits`, a JSON array.
+  /// A `/usage` stream whose report holds `limits`, a JSON array, after a plugin hook line whose
+  /// output holds U+2028 and U+0085, which JSON leaves unescaped.
   func stream(limits: String) -> String {
     """
+    {"type":"system","subtype":"hook_response","output":"tip\u{2028}next\u{0085}line"}
     {"type":"system","subtype":"init"}
-    {"type":"assistant","usage_report":{"rate_limits":{"limits":\(limits)}}}
+    {"type":"assistant","usage_report":{"session":{},"rate_limits":{"limits":\(limits)}}}
     {"type":"result","subtype":"success","is_error":false,"result":"Text for people"}
     """
   }
@@ -35,10 +37,10 @@ struct ClaudeUsageParserTests {
       fromUsageStream: stream(
         limits: """
           [{"kind":"session","group":"session","percent":12.5,"resets_at":"2026-12-14T20:00:00Z",\
-          "scope":null,"severity":"warning","headline":true},\
+          "severity":"warning","is_active":true},\
           {"kind":"monthly_scoped","group":"monthly","percent":40,\
-          "resets_at":"2027-01-01T00:00:00Z",\
-          "scope":{"model":null,"surface":{"display_name":"Claude Code"}}}]
+          "resets_at":"2027-01-01T00:00:00Z","severity":"normal","is_active":false,\
+          "scope":{"surface":{"display_name":"Claude Code"}}}]
           """))
 
     #expect(
@@ -55,7 +57,8 @@ struct ClaudeUsageParserTests {
   @Test func aSessionThatHasNotStartedHasNoResetTime() throws {
     let windows = try ClaudeUsageParser.windows(
       fromUsageStream: stream(
-        limits: #"[{"kind":"session","group":"session","percent":0,"resets_at":null}]"#))
+        limits: #"[{"kind":"session","group":"session","percent":0,"resets_at":null,"scope":null}]"#
+      ))
 
     #expect(windows.map(\.resetsAt) == [nil])
     #expect(windows.map(\.duration) == [5 * 60 * 60])
@@ -64,21 +67,30 @@ struct ClaudeUsageParserTests {
   @Test(
     arguments: [
       (
-        #"[{"kind":"session","group":"session","percent":3,"resets_at":null}]"#,
+        #"[{"kind":"session","group":"session","percent":3,"resets_at":null,"scope":null}]"#,
         "session at 3.0% with no reset time"
       ),
       (
-        #"[{"kind":"weekly_scoped","group":"weekly","percent":3,"resets_at":"2026-12-17T13:00:00Z","scope":{"model":null,"surface":null}}]"#,
-        "weekly_scoped limit scoped to nothing"
+        #"[{"kind":"session","group":"session","percent":0,"scope":null}]"#,
+        "missing resets_at"
       ),
       (
-        #"[{"kind":"weekly_all","group":"weekly","percent":3,"resets_at":"Dec 17 at 8am"}]"#,
+        #"[{"kind":"weekly_scoped","group":"weekly","percent":3,"resets_at":"2026-12-17T13:00:00Z","scope":{"model":null,"surface":null}}]"#,
+        "weekly_scoped limit scoped to neither one model nor one surface"
+      ),
+      (
+        #"[{"kind":"weekly_scoped","group":"weekly","percent":3,"resets_at":"2026-12-17T13:00:00Z","scope":{"model":{"display_name":"Fable"},"surface":{"display_name":"Claude Code"}}}]"#,
+        "weekly_scoped limit scoped to neither one model nor one surface"
+      ),
+      (
+        #"[{"kind":"weekly_all","group":"weekly","percent":3,"resets_at":"Dec 17 at 8am","scope":null}]"#,
         "ISO8601"
       ),
       (
-        #"[{"kind":"weekly_all","group":"weekly","percent":"3%","resets_at":"2026-12-17T13:00:00Z"}]"#,
-        "percent"
+        #"[{"kind":"weekly_all","group":"weekly","percent":"3%","resets_at":"2026-12-17T13:00:00Z","scope":null}]"#,
+        "wrong type at usage_report.rate_limits.limits.Index 0.percent"
       ),
+      ("null", "sent no limit rows"),
       ("[]", "reported no limits"),
     ])
   func limitsThatCannotBeShownFailTheReadSayingWhy(limits: String, reason: String) {
@@ -89,50 +101,61 @@ struct ClaudeUsageParserTests {
     #expect(failedMessage(failure)?.contains(reason) == true)
   }
 
-  @Test func signedOutStreamHasNoReportAndFailsQuotingWhatTheCLIPrinted() throws {
-    let output = try Fixture.text("claude-usage-signed-out.jsonl")
-
+  @Test func signedOutStreamHasNoReportAndFails() throws {
     let failure = #expect(throws: ReadFailure.self) {
-      try ClaudeUsageParser.windows(fromUsageStream: output)
+      try ClaudeUsageParser.windows(
+        fromUsageStream: Fixture.text("claude-usage-signed-out.jsonl"))
     }
 
-    let message = try #require(failedMessage(failure))
-    #expect(message.contains("no usage report"))
-    #expect(message.contains("Estimated cost:"))
+    #expect(failedMessage(failure)?.contains("no usage report") == true)
   }
 
   @Test func reportWithoutRateLimitsFails() {
     let output = """
       {"type":"assistant","usage_report":{"session":{},"rate_limits":null}}
-      {"type":"result","is_error":false,"result":"Text for people"}
+      {"type":"result","subtype":"success","is_error":false,"result":"Text for people"}
       """
 
     let failure = #expect(throws: ReadFailure.self) {
       try ClaudeUsageParser.windows(fromUsageStream: output)
     }
 
-    #expect(failedMessage(failure)?.contains("no rate limits") == true)
+    #expect(failedMessage(failure)?.contains("sent no limit rows") == true)
   }
 
-  @Test func resultMarkedAsErrorFailsQuotingIt() {
+  @Test(arguments: [
+    (
+      #"{"type":"result","subtype":"success","is_error":true,"result":"Not logged in"}"#,
+      "Not logged in"
+    ),
+    (
+      #"{"type":"result","subtype":"error_during_execution","is_error":true,"errors":["config_file_invalid","~/.claude.json is not valid JSON"]}"#,
+      "config_file_invalid; ~/.claude.json is not valid JSON"
+    ),
+  ])
+  func errorResultFailsQuotingItsReason(result: String, reason: String) {
     let output = """
       {"type":"system","subtype":"init"}
-      {"type":"result","is_error":true,"result":"Not logged in"}
+      \(result)
       """
 
     let failure = #expect(throws: ReadFailure.self) {
       try ClaudeUsageParser.windows(fromUsageStream: output)
     }
 
-    #expect(failedMessage(failure)?.contains("Not logged in") == true)
+    #expect(failedMessage(failure)?.contains(reason) == true)
   }
 
-  @Test func streamThatIsNotJSONFailsQuotingIt() {
+  @Test func lineThatIsNotJSONFailsQuotingAShortExcerptOfIt() throws {
+    let line = "error: unknown option '--verbose' " + String(repeating: "x", count: 20_000)
+
     let failure = #expect(throws: ReadFailure.self) {
-      try ClaudeUsageParser.windows(fromUsageStream: "error: unknown option '--verbose'")
+      try ClaudeUsageParser.windows(fromUsageStream: line)
     }
 
-    #expect(failedMessage(failure)?.contains("unknown option") == true)
+    let message = try #require(failedMessage(failure))
+    #expect(message.contains("unknown option"))
+    #expect(message.count < 500)
   }
 
   @Test func signedOutAuthStatusIsNotSignedIn() {

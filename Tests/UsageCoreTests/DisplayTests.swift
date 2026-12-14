@@ -341,6 +341,8 @@ struct DisplayTests {
     ("en_US", "2026-10-21T18:00:00-04:00", "6\u{202F}PM"),
     ("en_US", "2026-10-23T03:00:00-04:00", "Fri 3\u{202F}AM"),
     ("en_US", "2026-10-23T03:30:00-04:00", "Fri 3:30\u{202F}AM"),
+    ("en_US", "2026-10-23T02:59:59.740712-04:00", "Fri 3\u{202F}AM"),
+    ("en_US", "2026-10-23T03:00:00.326726-04:00", "Fri 3\u{202F}AM"),
     ("en_GB", "2026-10-23T03:00:00-04:00", "Fri 03:00"),
   ])
   func resetTimeIsTheClockTimeTodayAndWeekdayAndTimeOnAnotherDay(

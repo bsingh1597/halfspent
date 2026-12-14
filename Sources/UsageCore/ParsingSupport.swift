@@ -1,13 +1,18 @@
 import Foundation
 
 let excerptLineCount = 3
+/// A failure is saved in board.json and shown in a tooltip, and one line of JSON can run to tens
+/// of kilobytes.
+let excerptCharacterCount = 300
 
 func excerpt(_ text: String) -> String {
   let lines = text.split(whereSeparator: \.isNewline)
     .map { $0.trimmingCharacters(in: .whitespaces) }
     .filter { !$0.isEmpty }
   guard !lines.isEmpty else { return "(no output)" }
-  return lines.prefix(excerptLineCount).joined(separator: " | ")
+  let joined = lines.prefix(excerptLineCount).joined(separator: " | ")
+  guard joined.count > excerptCharacterCount else { return joined }
+  return joined.prefix(excerptCharacterCount) + "…"
 }
 
 func decodeJSON<Value: Decodable>(_ type: Value.Type, from output: String, command: String)

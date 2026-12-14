@@ -23,28 +23,24 @@ public enum ClaudeUsageParser {
   /// `--output-format stream-json --verbose`, in the server's order. The text `/usage` prints for
   /// people is never read: its wording changes between Claude Code releases.
   public static func windows(fromUsageStream output: String) throws(ReadFailure) -> [UsageWindow] {
-    var messages: [StreamMessage] = []
-    for line in output.split(whereSeparator: \.isNewline) {
-      messages.append(try decodeJSON(StreamMessage.self, from: String(line), command: usageCommand))
+    var report: UsageReport?
+    for line in output.split(separator: "\n") {
+      switch try decodeJSON(StreamLine.self, from: String(line), command: usageCommand) {
+      case .usageReport(let found): report = found
+      case .error(let reason): throw .failed("\(usageCommand) reported an error: \(reason)")
+      case .other: continue
+      }
     }
-    guard let closing = messages.last(where: { $0.type == "result" }),
-      let printed = closing.result
-    else { throw .failed("\(usageCommand) ended without a result: \(excerpt(output))") }
-    guard closing.isError != true else {
-      throw .failed("\(usageCommand) reported an error: \(printed)")
-    }
-    guard let report = messages.compactMap(\.usageReport).last else {
-      throw .failed("\(usageCommand) sent no usage report: \(excerpt(printed))")
-    }
-    guard let rateLimits = report.rateLimits else {
+    guard let report else {
       throw .failed(
-        "\(usageCommand) sent no rate limits, so Claude Code could not fetch them for this login: "
-          + excerpt(printed))
+        "\(usageCommand) sent no usage report, which Claude Code attaches only for a claude.ai "
+          + "login on a subscription plan")
     }
-    var windows: [UsageWindow] = []
-    for limit in rateLimits.limits {
-      windows.append(try window(of: limit))
+    guard let limits = report.rateLimits?.limits else {
+      throw .failed(
+        "\(usageCommand) sent no limit rows: Claude Code could not get the plan's usage")
     }
+    let windows = try limits.map(window(of:))
     guard !windows.isEmpty else { throw .failed("\(usageCommand) reported no limits") }
     return windows
   }
@@ -56,10 +52,13 @@ public enum ClaudeUsageParser {
     }
     var covers: String?
     if let scope = limit.scope {
-      guard let named = scope.model ?? scope.surface else {
-        throw .failed("\(usageCommand) reports a \(limit.kind) limit scoped to nothing it names")
+      switch (scope.model, scope.surface) {
+      case (let named?, nil), (nil, let named?): covers = named.displayName
+      default:
+        throw .failed(
+          "\(usageCommand) reports a \(limit.kind) limit scoped to neither one model nor one surface"
+        )
       }
-      covers = named.displayName
     }
     return UsageWindow(
       title: limit.kind, model: covers, usedPercent: limit.percent, resetsAt: limit.resetsAt,
@@ -84,23 +83,41 @@ public enum ClaudeUsageParser {
     }
   }
 
-  /// One line of the stream. Only `/usage`'s own message carries `usage_report`, and only the
-  /// closing `result` message carries `is_error` and `result`.
-  private struct StreamMessage: Decodable {
-    let type: String
-    let usageReport: UsageReport?
-    let isError: Bool?
-    let result: String?
+  /// A line of the stream, by what the read needs from it. Per `SDKResultMessage`, a `success`
+  /// result carries `result` and every other result carries `errors`.
+  private enum StreamLine: Decodable {
+    case usageReport(UsageReport)
+    case error(String)
+    case other
 
     enum CodingKeys: String, CodingKey {
-      case type, result
+      case type, subtype, result, errors
       case usageReport = "usage_report"
       case isError = "is_error"
     }
+
+    init(from decoder: any Decoder) throws {
+      let line = try decoder.container(keyedBy: CodingKeys.self)
+      if line.contains(.usageReport) {
+        self = .usageReport(try line.decode(UsageReport.self, forKey: .usageReport))
+      } else if try line.decode(String.self, forKey: .type) == "result",
+        try line.decode(Bool.self, forKey: .isError)
+      {
+        if try line.decode(String.self, forKey: .subtype) == "success" {
+          self = .error(try line.decode(String.self, forKey: .result))
+        } else {
+          self = .error(try line.decode([String].self, forKey: .errors).joined(separator: "; "))
+        }
+      } else {
+        self = .other
+      }
+    }
   }
 
+  /// `SDKUsageReport` in the Agent SDK TypeScript reference
+  /// (https://code.claude.com/docs/en/agent-sdk/typescript), which calls the type experimental.
   private struct UsageReport: Decodable {
-    /// Null when Claude Code could not fetch the plan's limits.
+    /// Null when Claude Code could not get the plan's usage.
     let rateLimits: RateLimits?
 
     enum CodingKeys: String, CodingKey {
@@ -109,12 +126,13 @@ public enum ClaudeUsageParser {
   }
 
   private struct RateLimits: Decodable {
-    let limits: [Limit]
+    /// Null when Claude Code has no rows to report.
+    let limits: [Limit]?
   }
 
-  /// Claude Code's schema: `kind` is "the server's meter kind, e.g. 'session', 'weekly_all' or
-  /// 'weekly_scoped'. Classify a row on this, never on a label." `group` is "the server's row
-  /// group, e.g. 'session' or 'weekly'".
+  /// One meter. `kind` is "the server's meter kind, such as `session`, `weekly_all`, or
+  /// `weekly_scoped`. Classify a row on this, never on a label". `group` is "the server's row
+  /// group, such as `session` or `weekly`".
   private struct Limit: Decodable {
     let kind: String
     let group: String
@@ -125,6 +143,17 @@ public enum ClaudeUsageParser {
     enum CodingKeys: String, CodingKey {
       case kind, group, percent, scope
       case resetsAt = "resets_at"
+    }
+
+    /// `resets_at` is required but may be null, which synthesized decoding cannot tell from a
+    /// missing key. `scope` is optional.
+    init(from decoder: any Decoder) throws {
+      let row = try decoder.container(keyedBy: CodingKeys.self)
+      kind = try row.decode(String.self, forKey: .kind)
+      group = try row.decode(String.self, forKey: .group)
+      percent = try row.decode(Double.self, forKey: .percent)
+      resetsAt = try row.decode(Date?.self, forKey: .resetsAt)
+      scope = try row.decodeIfPresent(Scope.self, forKey: .scope)
     }
   }
 
