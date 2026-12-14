@@ -61,7 +61,7 @@ Sundial never switches the account your terminal uses. Choosing which account to
 
 Sundial has no prebuilt download, so you build it yourself. You need:
 
-- macOS 15 or later.
+- macOS 26 or later.
 - Xcode. Sundial is built with Xcode 26.6.
 - [XcodeGen](https://github.com/yonaskolb/XcodeGen), which generates the Xcode project: `brew install xcodegen`.
 - Claude Code (`claude`) and the Codex CLI (`codex`) on your login shell's `PATH`. Sundial reads that `PATH` from your login shell, so a CLI installed through nvm or Homebrew works.
