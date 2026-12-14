@@ -109,7 +109,7 @@ The last good reading stays visible, dimmed, with "as of" its time. Nothing is m
 |---|---|---|
 | `~/.sundial/accounts.json` (`[Account]`) | app | app |
 | `~/.sundial/<folder>/` | the CLIs | the CLIs |
-| App group container `LHJHJF2X3T.com.bipul.Sundial`, `board.json` (`Board`) | app | app, widget |
+| App group container `<team>.<prefix>.Sundial`, `board.json` (`Board`) | app | app, widget |
 
 Each write replaces the whole file atomically. The app is the only writer of both JSON files. After each write, call `WidgetCenter.shared.reloadAllTimelines()`.
 
@@ -157,6 +157,6 @@ The icon is drawn in code by `Tools/AppIcon.swift`: the board's dial on a graphi
 
 ## Project
 
-- XcodeGen `project.yml` with targets `UsageCore` (framework), `Sundial` (app, macOS 26+, `LSUIElement`, not sandboxed), `SundialWidget` (app extension, sandboxed, app group entitlement), `UsageCoreTests` (hermetic unit tests on fixtures), `UsageCoreLiveTests` (runs the real `claude` and `codex`, logout included), and `Snapshots` (a command-line tool that compiles the app's and widget's view files, minus their `@main` entry points). Team `LHJHJF2X3T`, automatic signing. Bundle ids are `com.bipul.Sundial` and `com.bipul.Sundial.Widget`.
-- Debug builds use their own bundle ids (`com.bipul.Sundial.debug`, `.debug.Widget`) and the same app group, and `make install` tells LaunchServices to forget the archive's intermediate copy. macOS removes the widget from the desktop when it sees a record of the installed id with no app behind it (`LS doesn't have a containing bundle` in the `com.apple.chrono` log).
+- XcodeGen `project.yml` with targets `UsageCore` (framework), `Sundial` (app, macOS 26+, `LSUIElement`, not sandboxed), `SundialWidget` (app extension, sandboxed, app group entitlement), `UsageCoreTests` (hermetic unit tests on fixtures), `UsageCoreLiveTests` (runs the real `claude` and `codex`, logout included), and `Snapshots` (a command-line tool that compiles the app's and widget's view files, minus their `@main` entry points). Automatic signing. `Local.xcconfig`, which git ignores, sets `DEVELOPMENT_TEAM` and `SUNDIAL_BUNDLE_PREFIX`; without it `xcodegen` fails. Bundle ids are `<prefix>.Sundial` and `<prefix>.Sundial.Widget`, and the app group is `<team>.<prefix>.Sundial` (`SUNDIAL_APP_GROUP`). The build writes the app group into both entitlements files and, as `SundialAppGroup`, into both Info.plists, where `BoardFile` reads it; a build without it fails every board read.
+- Debug builds use their own bundle ids (`<prefix>.Sundial.debug`, `.debug.Widget`) and the same app group, and `make install` tells LaunchServices to forget the archive's intermediate copy. macOS removes the widget from the desktop when it sees a record of the installed id with no app behind it (`LS doesn't have a containing bundle` in the `com.apple.chrono` log).
 - `make build`, `make test` (never starts `claude` or `codex`), `make test-live` (new empty homes under `$TMPDIR`), `make snapshots` (renders the widget at medium and large and the menu window, light and dark, at 2x, into `build/snapshots/` from the boards in `Sources/Snapshots/PreviewBoard.swift`; the widget through `ImageRenderer`, the menu through a hosting view in a window that is never shown, since `ImageRenderer` draws AppKit controls as placeholders, with `revealsOnOpen: false` so one frame shows the whole board), `make check-layout`, `make lint` (`xcrun swift-format lint -r --strict Sources Tests`), `make run`, and `make install`.

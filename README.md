@@ -70,10 +70,10 @@ Sundial has no prebuilt download, so you build it yourself. You need:
 Then:
 
 1. Clone the repository.
-2. To sign with your own team, replace the team ID `LHJHJF2X3T` and the `com.bipul` prefix with your own. They appear in `project.yml`, both `.entitlements` files, and `BoardFile.appGroup` in `Sources/UsageCore/Storage.swift`. This command lists every place:
+2. Set your signing team. Copy the example settings, then open `Local.xcconfig` and fill in your team ID and a bundle prefix you control, such as `com.example`. Git ignores this file, so your team ID never ends up in a commit.
 
    ```sh
-   git grep -n -e LHJHJF2X3T -e com.bipul
+   cp Local.example.xcconfig Local.xcconfig
    ```
 
 3. Build and install:
@@ -102,7 +102,7 @@ Right-click the desktop, choose **Edit Widgets**, and find **Sundial**. Pick the
 
 ## Develop
 
-`DESIGN.md` describes how Sundial works and why. Read it before you change anything.
+`DESIGN.md` describes how Sundial works and why. Read it before you change anything. `CONTRIBUTING.md` says how to send a change.
 
 <details>
 <summary>Commands</summary>
@@ -116,6 +116,7 @@ Right-click the desktop, choose **Edit Widgets**, and find **Sundial**. Pick the
 | `make snapshots` | Renders the menu and the widgets from sample data into `build/snapshots/`, in light and dark. |
 | `make lint` | Checks formatting with `swift-format`. `make format` fixes it. |
 | `make install` | Builds a Release copy into `/Applications` and opens it. |
+| `make ci` | Runs what CI runs on every pull request: lint, the unsigned build and unit tests, and the layout check. |
 
 </details>
 
