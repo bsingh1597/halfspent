@@ -5,7 +5,7 @@ APP := $(PRODUCTS)/Sundial.app
 XCODEBUILD := xcodebuild -project $(PROJECT) -configuration Debug \
 	-derivedDataPath $(DERIVED) -allowProvisioningUpdates
 
-.PHONY: generate build test test-live snapshots check-layout lint format run install icon
+.PHONY: generate build test test-live snapshots check-layout lint format run install icon ci
 
 # xcodegen lists source files at generation time, so new files need a fresh project.
 generate:
@@ -38,6 +38,17 @@ check-layout: generate
 
 lint:
 	xcrun swift-format lint -r --strict Sources Tests
+
+# What CI runs: every check that needs neither signing nor a login. Local.xcconfig must exist, but
+# nothing is signed, so its values may be placeholders.
+UNSIGNED := xcodebuild -project $(PROJECT) -configuration Debug -derivedDataPath $(DERIVED) \
+	CODE_SIGNING_ALLOWED=NO
+
+ci: generate lint
+	$(UNSIGNED) -scheme Sundial test
+	$(UNSIGNED) -scheme Snapshots build
+	$(PRODUCTS)/Snapshots --check-layout
+	-pluginkit -r "$(APP)/Contents/PlugIns/SundialWidget.appex"
 
 format:
 	xcrun swift-format format -i -r Sources Tests

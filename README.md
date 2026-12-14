@@ -102,7 +102,7 @@ Right-click the desktop, choose **Edit Widgets**, and find **Sundial**. Pick the
 
 ## Develop
 
-`DESIGN.md` describes how Sundial works and why. Read it before you change anything.
+`DESIGN.md` describes how Sundial works and why. Read it before you change anything. `CONTRIBUTING.md` says how to send a change.
 
 <details>
 <summary>Commands</summary>
@@ -116,6 +116,7 @@ Right-click the desktop, choose **Edit Widgets**, and find **Sundial**. Pick the
 | `make snapshots` | Renders the menu and the widgets from sample data into `build/snapshots/`, in light and dark. |
 | `make lint` | Checks formatting with `swift-format`. `make format` fixes it. |
 | `make install` | Builds a Release copy into `/Applications` and opens it. |
+| `make ci` | Runs what CI runs on every pull request: lint, the unsigned build and unit tests, and the layout check. |
 
 </details>
 
