@@ -31,7 +31,7 @@ The picture above is sample data, and it shows most of what a dial can tell you.
 | Claude **Work**, 31% | This account has used 31% of its weekly limit, and the limit resets in 4d 6h. The ticks around the edge light up to the same 31%. The two small dials hold the 5-hour limit and the weekly Fable limit, each with its own countdown. |
 | Claude **Personal**, orange 5h dial | The week is fine at 58%, but this session is at 76%. Any dial turns orange at 70%. |
 | Codex **Work**, red | 94% of the week is gone, with more than a day to go. Any dial turns red at 90%. Use another account. |
-| Codex **Personal**, dimmed, "as of 1:23 PM" | The latest read failed, so the dial shows the last good reading and when Sundial took it. Hover over the dial to see why the read failed. |
+| Codex **Personal**, dimmed, "as of 1:23 PM" | The latest read failed, so the dial shows the last good reading and when Sundial took it. Hover over "as of 1:23 PM" to see why the read failed. |
 | Claude **Side Gig**, Sign In | This account is signed out. Click **Sign In** to fix that. |
 
 Two more states don't appear in the picture. "0%" over "idle" means a 5-hour window hasn't started, and your next request starts it. "—" over "reset" means the limit has reset since the last reading, and Sundial is already reading it again.
