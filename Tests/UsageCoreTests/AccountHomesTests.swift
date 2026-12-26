@@ -75,6 +75,50 @@ final class AccountHomesTests {
     #expect(saved.map { $0["folder"] } == ["claude-1", "codex-2"])
   }
 
+  @Test(arguments: Provider.allCases)
+  func removingSignsOutOfTheHomeThenDeletesIt(provider: Provider) async throws {
+    let account = try homes.createAccount(provider: provider, existing: [])
+    let home = homes.home(of: account)
+
+    try await homes.removeAccount(account, env: try fakeCLI(provider, exitStatus: 0))
+
+    let logout = provider.cli.logoutArguments.joined(separator: " ")
+    #expect(try String(contentsOf: logoutLog, encoding: .utf8) == "\(home.path): \(logout)\n")
+    #expect(!FileManager.default.fileExists(atPath: home.path))
+  }
+
+  @Test(arguments: Provider.allCases)
+  func aFailedLogoutDeletesNothing(provider: Provider) async throws {
+    let account = try homes.createAccount(provider: provider, existing: [])
+
+    await #expect(throws: StorageError.self) {
+      try await homes.removeAccount(account, env: try fakeCLI(provider, exitStatus: 1))
+    }
+
+    #expect(FileManager.default.fileExists(atPath: homes.loginCommand(of: account).path))
+  }
+
+  private var logoutLog: URL { root.appending(path: "logout.log") }
+
+  /// A stand-in for the provider's CLI that logs its home and arguments while the home's
+  /// `login.command` still exists, then exits with `exitStatus`.
+  private func fakeCLI(_ provider: Provider, exitStatus: Int) throws -> CLIEnvironment {
+    let bin = root.appending(path: "bin")
+    try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
+    let executable = bin.appending(path: provider.cli.executableName)
+    let script = """
+      #!/bin/sh
+      home="$\(provider.cli.homeVariable)"
+      [ -f "$home/login.command" ] && echo "$home: $*" > '\(logoutLog.path)'
+      exit \(exitStatus)
+
+      """
+    try Data(script.utf8).write(to: executable)
+    try FileManager.default.setAttributes(
+      [.posixPermissions: 0o755], ofItemAtPath: executable.path)
+    return CLIEnvironment(searchPath: bin.path, appEnvironment: [:])
+  }
+
   @Test(arguments: AccountFolderTests.invalidClaudeFolders)
   func handEditedAccountsFileWithABadFolderIsUnreadableNamingIt(folder: String) throws {
     try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)

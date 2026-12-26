@@ -16,7 +16,7 @@ body:
     id: read-error
     attributes:
       label: The dial's error
-      description: When a read fails, the dial dims. Hover over it, and paste the reason it shows.
+      description: When a read fails, the dial dims and shows "as of" and a time under its name, or it says "Couldn't read". Hover over that text, and paste the reason it shows.
   - type: textarea
     id: steps
     attributes:

@@ -37,7 +37,7 @@ check-layout: generate
 	$(PRODUCTS)/Snapshots --check-layout
 
 lint:
-	xcrun swift-format lint -r --strict Sources Tests
+	xcrun swift-format lint -r --strict Sources Tests Tools
 
 # What CI runs: every check that needs neither signing nor a login. Local.xcconfig must exist, but
 # nothing is signed, so its values may be placeholders.
@@ -51,7 +51,7 @@ ci: generate lint
 	-pluginkit -r "$(APP)/Contents/PlugIns/SundialWidget.appex"
 
 format:
-	xcrun swift-format format -i -r Sources Tests
+	xcrun swift-format format -i -r Sources Tests Tools
 
 run: build
 	-pkill -x "Sundial"
