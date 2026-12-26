@@ -31,6 +31,28 @@ struct CLIProcessTests {
     #expect(ContinuousClock.now - started < .seconds(3))
   }
 
+  /// The script ends by itself after about 10 s, so a run that never signals it leaves nothing.
+  @Test func runThatOutlivesItsTimeoutIsSentSIGTERM() async throws {
+    let marker = FileManager.default.temporaryDirectory
+      .appending(path: "sundial-terminated-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: marker) }
+    let script = """
+      trap 'echo yes > "$0"; exit' TERM
+      i=0; while [ $i -lt 100 ]; do sleep 0.1; i=$((i + 1)); done
+      """
+
+    await #expect(throws: ReadFailure.self) {
+      try await CLIProcess.run(
+        invocation("/bin/sh", ["-c", script, marker.path]), timeout: .seconds(1))
+    }
+
+    let deadline = ContinuousClock.now + .seconds(5)
+    while !FileManager.default.fileExists(atPath: marker.path), ContinuousClock.now < deadline {
+      try await Task.sleep(for: .milliseconds(50))
+    }
+    #expect(FileManager.default.fileExists(atPath: marker.path))
+  }
+
   @Test func runWhoseBackgroundedChildKeepsStdoutOpenFailsAtTheDeadline() async {
     let started = ContinuousClock.now
 
