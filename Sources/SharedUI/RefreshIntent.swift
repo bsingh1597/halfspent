@@ -4,7 +4,7 @@ import AppIntents
 /// this into the app's process, where `action` is set. WidgetKit reloads the widget when
 /// `perform` returns, outside its daily budget, so it waits for the fresh numbers to be saved.
 struct RefreshIntent: AppIntent {
-  static let title: LocalizedStringResource = "Refresh Sundial"
+  static let title: LocalizedStringResource = "Refresh HalfSpent"
   static let openAppWhenRun = true
 
   @MainActor static var action: (@MainActor () async throws -> Void)?

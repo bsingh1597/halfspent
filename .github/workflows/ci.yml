@@ -29,7 +29,7 @@ jobs:
         run: brew install xcodegen
 
       - name: Write placeholder signing settings
-        run: printf 'DEVELOPMENT_TEAM =\nSUNDIAL_BUNDLE_PREFIX = org.example.ci\n' > Local.xcconfig
+        run: printf 'DEVELOPMENT_TEAM =\nHALFSPENT_BUNDLE_PREFIX = org.example.ci\n' > Local.xcconfig
 
       - name: Run make ci
         run: make ci

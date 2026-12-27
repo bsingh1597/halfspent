@@ -1,8 +1,8 @@
-# Sundial
+# HalfSpent
 
 **Every Claude and Codex limit, for every account you have, on one board in your Mac's menu bar.**
 
-<p align="center"><img src="docs/board.png" width="540" alt="The Sundial board: three Claude accounts and two Codex accounts, each drawn as a watch dial with its weekly usage, time to reset, and smaller dials for the 5-hour and per-model limits"></p>
+<p align="center"><img src="docs/board.png" width="540" alt="The HalfSpent board: three Claude accounts and two Codex accounts, each drawn as a watch dial with its weekly usage, time to reset, and smaller dials for the 5-hour and per-model limits"></p>
 
 ## You find out an account is spent when it stops answering
 
@@ -20,7 +20,7 @@ Nobody does that in the middle of a task. So you keep working until a prompt com
 
 One account isn't one number, either. Claude has a 5-hour session limit, a weekly limit across all models, and weekly limits for single models such as Fable. Codex has its own weekly limit. Three Claude accounts and two Codex accounts add up to eleven numbers, each counting down to its own reset, and none of them is on your screen.
 
-Sundial puts all eleven on your screen, and you never sign out of anything.
+HalfSpent puts all eleven on your screen, and you never sign out of anything.
 
 ## Read the board in ten seconds
 
@@ -31,10 +31,10 @@ The picture above is sample data, and it shows most of what a dial can tell you.
 | Claude **Work**, 31% | This account has used 31% of its weekly limit, and the limit resets in 4d 6h. The ticks around the edge light up to the same 31%. The two small dials hold the 5-hour limit and the weekly Fable limit, each with its own countdown. |
 | Claude **Personal**, orange 5h dial | The week is fine at 58%, but this session is at 76%. Any dial turns orange at 70%. |
 | Codex **Work**, red | 94% of the week is gone, with more than a day to go. Any dial turns red at 90%. Use another account. |
-| Codex **Personal**, dimmed, "as of 1:23 PM" | The latest read failed, so the dial shows the last good reading and when Sundial took it. Hover over "as of 1:23 PM" to see why the read failed. |
+| Codex **Personal**, dimmed, "as of 1:23 PM" | The latest read failed, so the dial shows the last good reading and when HalfSpent took it. Hover over "as of 1:23 PM" to see why the read failed. |
 | Claude **Side Gig**, Sign In | This account is signed out. Click **Sign In** to fix that. |
 
-Two more states don't appear in the picture. "0%" over "idle" means a 5-hour window hasn't started, and your next request starts it. "—" over "reset" means the limit has reset since the last reading, and Sundial is already reading it again.
+Two more states don't appear in the picture. "0%" over "idle" means a 5-hour window hasn't started, and your next request starts it. "—" over "reset" means the limit has reset since the last reading, and HalfSpent is already reading it again.
 
 ## Keep the board in view
 
@@ -42,29 +42,29 @@ Two more states don't appear in the picture. "0%" over "idle" means a 5-hour win
 
 - **Desktop widgets.** The medium widget gives each account one small dial, showing whichever of its limits is closest to full. The large and extra large widgets show the full board.
 - **A figure in the menu bar.** Pick one account, and its number sits next to the gauge icon.
-- **Numbers that keep up.** Sundial reads every account every 5 minutes (or 1, 15, or 30), and again the moment any limit resets. The menu shows each read at once. macOS decides how often a widget may reload, typically every 15 to 60 minutes, so the widget can lag behind the menu.
-- **A refresh button on the widget.** Click the arrow in the widget's corner, and Sundial reads every account and redraws the widget right away, whatever macOS has allowed so far.
-- **Names you choose.** A dial shows the name from the account's email until you rename it. When two accounts of the same provider share a name on different domains, Sundial adds the domain.
+- **Numbers that keep up.** HalfSpent reads every account every 5 minutes (or 1, 15, or 30), and again the moment any limit resets. The menu shows each read at once. macOS decides how often a widget may reload, typically every 15 to 60 minutes, so the widget can lag behind the menu.
+- **A refresh button on the widget.** Click the arrow in the widget's corner, and HalfSpent reads every account and redraws the widget right away, whatever macOS has allowed so far.
+- **Names you choose.** A dial shows the name from the account's email until you rename it. When two accounts of the same provider share a name on different domains, HalfSpent adds the domain.
 - **A size you choose.** Drag the grip in the board's corner to scale it from 70% to 150%.
 
 ## It reads your limits and touches nothing else
 
-Sundial never switches the account your terminal uses. Choosing which account to use next stays your job. Sundial only shows you the numbers.
+HalfSpent never switches the account your terminal uses. Choosing which account to use next stays your job. HalfSpent only shows you the numbers.
 
-- **Your own logins stay as they are.** Each account signs in once, into its own folder under `~/.sundial`. Your `~/.claude` and `~/.codex` are never involved.
-- **Reading usage costs no tokens.** For Claude, Sundial runs `claude -p /usage`, which makes no model call. For Codex, it asks `codex app-server` for the account's rate limits.
+- **Your own logins stay as they are.** Each account signs in once, into its own folder under `~/.halfspent`. Your `~/.claude` and `~/.codex` are never involved.
+- **Reading usage costs no tokens.** For Claude, HalfSpent runs `claude -p /usage`, which makes no model call. For Codex, it asks `codex app-server` for the account's rate limits.
 - **It never reads a credential.** No tokens, no keychain items, no `auth.json`. The official CLIs keep their own logins fresh.
 - **Your shell's API keys can't redirect an account.** Each CLI gets only an allowlisted set of environment variables, plus the folder that decides the account.
-- **Sundial itself sends nothing anywhere.** The only network traffic is the CLIs asking Anthropic and OpenAI for your usage. Sundial has no analytics and no third-party packages.
+- **HalfSpent itself sends nothing anywhere.** The only network traffic is the CLIs asking Anthropic and OpenAI for your usage. HalfSpent has no analytics and no third-party packages.
 
 ## Install it
 
-Sundial has no prebuilt download, so you build it yourself. You need:
+HalfSpent has no prebuilt download, so you build it yourself. You need:
 
 - macOS 26 or later.
-- Xcode. Sundial is built with Xcode 26.6.
+- Xcode. HalfSpent is built with Xcode 26.6.
 - [XcodeGen](https://github.com/yonaskolb/XcodeGen), which generates the Xcode project: `brew install xcodegen`.
-- Claude Code (`claude`) and the Codex CLI (`codex`) on your login shell's `PATH`. Sundial reads that `PATH` from your login shell, so a CLI installed through nvm or Homebrew works.
+- Claude Code (`claude`) and the Codex CLI (`codex`) on your login shell's `PATH`. HalfSpent reads that `PATH` from your login shell, so a CLI installed through nvm or Homebrew works.
 - An Apple developer team in Xcode to sign the app.
 
 Then:
@@ -82,7 +82,7 @@ Then:
    make install
    ```
 
-   This builds a Release copy, puts it in `/Applications/Sundial.app`, and opens it. The gauge icon appears in your menu bar.
+   This builds a Release copy, puts it in `/Applications/HalfSpent.app`, and opens it. The gauge icon appears in your menu bar.
 
 ## Add your accounts
 
@@ -98,11 +98,11 @@ The **⋯** menu also sets **Refresh Every** and **Open at Login**. Double-click
 
 ## Add the widget
 
-Right-click the desktop, choose **Edit Widgets**, and find **Sundial**. Pick the medium, large, or extra large size. The widget only shows what the app last read, so keep the app running. **Open at Login** does that for you.
+Right-click the desktop, choose **Edit Widgets**, and find **HalfSpent**. Pick the medium, large, or extra large size. The widget only shows what the app last read, so keep the app running. **Open at Login** does that for you.
 
 ## Develop
 
-`DESIGN.md` describes how Sundial works and why. Read it before you change anything. `CONTRIBUTING.md` says how to send a change.
+`DESIGN.md` describes how HalfSpent works and why. Read it before you change anything. `CONTRIBUTING.md` says how to send a change.
 
 <details>
 <summary>Commands</summary>
@@ -120,9 +120,9 @@ Right-click the desktop, choose **Edit Widgets**, and find **Sundial**. Pick the
 
 </details>
 
-## Why "Sundial"
+## Why "HalfSpent"
 
-A sundial is one of the oldest clocks there is: a dial, a shadow, and no account to sign in to.
+Every dial answers one question: how much of this account have you spent?
 
 ## License
 

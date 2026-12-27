@@ -15,7 +15,7 @@ extension EnvironmentValues {
 }
 
 /// The name people see. project.yml sets the same name as the bundle's display name.
-let appName = "Sundial"
+let appName = "HalfSpent"
 
 func usageStyle(_ usedPercent: Double) -> AnyShapeStyle {
   switch UsageLevel(usedPercent: usedPercent) {

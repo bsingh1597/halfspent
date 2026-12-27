@@ -243,7 +243,7 @@ private struct AccountMenu: View {
     alert.messageText = "Remove the \(account.provider.displayName) account \(name)?"
     alert.informativeText =
       "\(appName) signs this account out with “\(([cli.executableName] + cli.logoutArguments).joined(separator: " "))” "
-      + "in ~/.sundial/\(account.folder), then deletes that folder."
+      + "in ~/.halfspent/\(account.folder), then deletes that folder."
     alert.addButton(withTitle: "Remove")
     alert.addButton(withTitle: "Cancel")
     NSApplication.shared.activate()

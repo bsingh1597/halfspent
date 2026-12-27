@@ -23,7 +23,7 @@ public struct Account: Codable, Identifiable, Hashable, Sendable {
   public var folder: String { "\(provider.rawValue)-\(number)" }
 
   /// Refuses any folder but `<provider>-<n>`, because Remove logs out of and deletes
-  /// `~/.sundial/<folder>`, and a hand-edited `../` or empty folder would point elsewhere.
+  /// `~/.halfspent/<folder>`, and a hand-edited `../` or empty folder would point elsewhere.
   public init(id: UUID, provider: Provider, folder: String) throws(AccountFolderError) {
     let prefix = "\(provider.rawValue)-"
     guard folder.hasPrefix(prefix),

@@ -3,9 +3,9 @@ import UsageCore
 import WidgetKit
 
 @main
-struct SundialWidget: Widget {
+struct HalfSpentWidget: Widget {
   var body: some WidgetConfiguration {
-    StaticConfiguration(kind: "Sundial", provider: BoardTimeline()) { entry in
+    StaticConfiguration(kind: "HalfSpent", provider: BoardTimeline()) { entry in
       BoardEntryView(entry: entry)
         .containerBackground(.background, for: .widget)
     }

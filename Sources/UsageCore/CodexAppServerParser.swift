@@ -5,7 +5,7 @@ public enum CodexAppServerParser {
   static let rateLimitsRequestID = 3
 
   public static let requestLines = [
-    #"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"clientInfo":{"name":"sundial","version":"1"}}}"#,
+    #"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"clientInfo":{"name":"halfspent","version":"1"}}}"#,
     #"{"jsonrpc":"2.0","method":"initialized"}"#,
     #"{"jsonrpc":"2.0","id":2,"method":"account/read","params":{}}"#,
     #"{"jsonrpc":"2.0","id":3,"method":"account/rateLimits/read","params":null}"#,

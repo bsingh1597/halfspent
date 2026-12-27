@@ -1,6 +1,6 @@
 ## What changed
 
-<!-- What a person who uses Sundial notices, then how the code does it. -->
+<!-- What a person who uses HalfSpent notices, then how the code does it. -->
 
 ## How you checked it
 

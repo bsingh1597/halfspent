@@ -4,7 +4,7 @@ import ServiceManagement
 import UsageCore
 import WidgetKit
 
-/// Owns the board. The only writer of `~/.sundial/accounts.json` and of `board.json`.
+/// Owns the board. The only writer of `~/.halfspent/accounts.json` and of `board.json`.
 @MainActor
 @Observable
 final class BoardModel {
@@ -176,7 +176,7 @@ final class BoardModel {
       if menuBarAccountID == account.id { menuBarAccountID = nil }
       saveBoard()
     } catch {
-      problem = "Could not remove ~/.sundial/\(account.folder): \(error.localizedDescription)"
+      problem = "Could not remove ~/.halfspent/\(account.folder): \(error.localizedDescription)"
     }
   }
 

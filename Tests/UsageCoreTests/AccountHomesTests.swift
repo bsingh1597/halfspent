@@ -8,7 +8,7 @@ final class AccountHomesTests {
 
   init() {
     root = FileManager.default.temporaryDirectory
-      .appending(path: "sundial-homes-\(UUID().uuidString)")
+      .appending(path: "halfspent-homes-\(UUID().uuidString)")
     homes = AccountHomes(root: root)
   }
 

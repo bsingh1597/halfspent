@@ -1,7 +1,7 @@
-PROJECT := Sundial.xcodeproj
+PROJECT := HalfSpent.xcodeproj
 DERIVED := build/DerivedData
 PRODUCTS := $(DERIVED)/Build/Products/Debug
-APP := $(PRODUCTS)/Sundial.app
+APP := $(PRODUCTS)/HalfSpent.app
 XCODEBUILD := xcodebuild -project $(PROJECT) -configuration Debug \
 	-derivedDataPath $(DERIVED) -allowProvisioningUpdates
 
@@ -14,17 +14,17 @@ generate:
 # A Debug build registers its widget, which the widget gallery would then offer beside the
 # installed one.
 build: generate
-	$(XCODEBUILD) -scheme Sundial build
-	-pluginkit -r "$(APP)/Contents/PlugIns/SundialWidget.appex"
+	$(XCODEBUILD) -scheme HalfSpent build
+	-pluginkit -r "$(APP)/Contents/PlugIns/HalfSpentWidget.appex"
 
 # Hermetic: never starts claude or codex.
 test: generate
-	$(XCODEBUILD) -scheme Sundial test
-	-pluginkit -r "$(APP)/Contents/PlugIns/SundialWidget.appex"
+	$(XCODEBUILD) -scheme HalfSpent test
+	-pluginkit -r "$(APP)/Contents/PlugIns/HalfSpentWidget.appex"
 
 # Starts the real claude and codex, logout included, against new empty homes under $TMPDIR.
 test-live: generate
-	TEST_RUNNER_SUNDIAL_LIVE_TMPDIR="$${TMPDIR:?TMPDIR must name a directory for the test homes}" \
+	TEST_RUNNER_HALFSPENT_LIVE_TMPDIR="$${TMPDIR:?TMPDIR must name a directory for the test homes}" \
 		$(XCODEBUILD) -scheme UsageCoreLiveTests test
 
 snapshots: generate
@@ -45,21 +45,21 @@ UNSIGNED := xcodebuild -project $(PROJECT) -configuration Debug -derivedDataPath
 	CODE_SIGNING_ALLOWED=NO
 
 ci: generate lint
-	$(UNSIGNED) -scheme Sundial test
+	$(UNSIGNED) -scheme HalfSpent test
 	$(UNSIGNED) -scheme Snapshots build
 	$(PRODUCTS)/Snapshots --check-layout
-	-pluginkit -r "$(APP)/Contents/PlugIns/SundialWidget.appex"
+	-pluginkit -r "$(APP)/Contents/PlugIns/HalfSpentWidget.appex"
 
 format:
 	xcrun swift-format format -i -r Sources Tests Tools
 
 run: build
-	-pkill -x "Sundial"
-	-pkill -x "SundialWidget"
+	-pkill -x "HalfSpent"
+	-pkill -x "HalfSpentWidget"
 	open "$(APP)"
 
-ARCHIVE := build/Sundial.xcarchive
-ARCHIVED_APP := $(abspath $(DERIVED))/Build/Intermediates.noindex/ArchiveIntermediates/Sundial/InstallationBuildProductsLocation/Applications/Sundial.app
+ARCHIVE := build/HalfSpent.xcarchive
+ARCHIVED_APP := $(abspath $(DERIVED))/Build/Intermediates.noindex/ArchiveIntermediates/HalfSpent/InstallationBuildProductsLocation/Applications/HalfSpent.app
 LSREGISTER := /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 
 # Archives Release, which builds the app alone, copies it into /Applications and opens it. The
@@ -67,18 +67,18 @@ LSREGISTER := /System/Library/Frameworks/CoreServices.framework/Frameworks/Launc
 # archive's intermediate copy is forgotten too: it shares the installed id, and macOS removes
 # the widget from the desktop when it finds a record of that id with no app behind it.
 install: generate
-	xcodebuild -project $(PROJECT) -scheme Sundial -derivedDataPath $(DERIVED) \
+	xcodebuild -project $(PROJECT) -scheme HalfSpent -derivedDataPath $(DERIVED) \
 		-allowProvisioningUpdates -archivePath $(ARCHIVE) archive
-	-$(LSREGISTER) -u "$(ARCHIVED_APP)/Contents/PlugIns/SundialWidget.appex"
+	-$(LSREGISTER) -u "$(ARCHIVED_APP)/Contents/PlugIns/HalfSpentWidget.appex"
 	-$(LSREGISTER) -u "$(ARCHIVED_APP)"
-	-pkill -x "Sundial"
-	-pkill -x "SundialWidget"
-	-pluginkit -r "$(APP)/Contents/PlugIns/SundialWidget.appex"
-	rm -rf "/Applications/Sundial.app"
-	cp -R "$(ARCHIVE)/Products/Applications/Sundial.app" "/Applications/Sundial.app"
-	open "/Applications/Sundial.app"
+	-pkill -x "HalfSpent"
+	-pkill -x "HalfSpentWidget"
+	-pluginkit -r "$(APP)/Contents/PlugIns/HalfSpentWidget.appex"
+	rm -rf "/Applications/HalfSpent.app"
+	cp -R "$(ARCHIVE)/Products/Applications/HalfSpent.app" "/Applications/HalfSpent.app"
+	open "/Applications/HalfSpent.app"
 
-ICONSET := Sources/Sundial/Assets.xcassets/AppIcon.appiconset
+ICONSET := Sources/HalfSpent/Assets.xcassets/AppIcon.appiconset
 
 # Draws the icon from Tools/AppIcon.swift at 1024 px and scales it to every size macOS asks for.
 icon:

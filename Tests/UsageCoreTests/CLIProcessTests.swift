@@ -34,7 +34,7 @@ struct CLIProcessTests {
   /// The script ends by itself after about 10 s, so a run that never signals it leaves nothing.
   @Test func runThatOutlivesItsTimeoutIsSentSIGTERM() async throws {
     let marker = FileManager.default.temporaryDirectory
-      .appending(path: "sundial-terminated-\(UUID().uuidString)")
+      .appending(path: "halfspent-terminated-\(UUID().uuidString)")
     defer { try? FileManager.default.removeItem(at: marker) }
     let script = """
       trap 'echo yes > "$0"; exit' TERM
@@ -158,7 +158,7 @@ struct CLIProcessTests {
     let shell = invocation("/bin/zsh", [])
     let output = CLIOutput(
       status: 0,
-      stdout: "Welcome!\n__SUNDIAL_PATH_BEGIN__/a/bin:/b/bin__SUNDIAL_PATH_END__\n",
+      stdout: "Welcome!\n__HALFSPENT_PATH_BEGIN__/a/bin:/b/bin__HALFSPENT_PATH_END__\n",
       stderr: "")
 
     #expect(try CLIEnvironment.searchPath(fromShellOutput: output, of: shell) == "/a/bin:/b/bin")
