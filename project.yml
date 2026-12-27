@@ -1,16 +1,16 @@
-name: Sundial
+name: HalfSpent
 options:
   deploymentTarget:
     macOS: "26.0"
   createIntermediateGroups: true
-# Local.xcconfig, which git ignores, sets DEVELOPMENT_TEAM and SUNDIAL_BUNDLE_PREFIX. Copy it from
+# Local.xcconfig, which git ignores, sets DEVELOPMENT_TEAM and HALFSPENT_BUNDLE_PREFIX. Copy it from
 # Local.example.xcconfig.
 configFiles:
   Debug: Local.xcconfig
   Release: Local.xcconfig
 settings:
   base:
-    SUNDIAL_APP_GROUP: $(DEVELOPMENT_TEAM).$(SUNDIAL_BUNDLE_PREFIX).Sundial
+    HALFSPENT_APP_GROUP: $(DEVELOPMENT_TEAM).$(HALFSPENT_BUNDLE_PREFIX).HalfSpent
     CODE_SIGN_STYLE: Automatic
     SWIFT_VERSION: "6.0"
     MARKETING_VERSION: "1.0"
@@ -23,45 +23,45 @@ targets:
     sources: [Sources/UsageCore]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: $(SUNDIAL_BUNDLE_PREFIX).Sundial.UsageCore
+        PRODUCT_BUNDLE_IDENTIFIER: $(HALFSPENT_BUNDLE_PREFIX).HalfSpent.UsageCore
         APPLICATION_EXTENSION_API_ONLY: YES
-  Sundial:
+  HalfSpent:
     type: application
     platform: macOS
-    sources: [Sources/Sundial, Sources/SharedUI]
+    sources: [Sources/HalfSpent, Sources/SharedUI]
     dependencies:
       - target: UsageCore
-      - target: SundialWidget
+      - target: HalfSpentWidget
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: $(SUNDIAL_BUNDLE_PREFIX).Sundial
-        PRODUCT_NAME: Sundial
-        CODE_SIGN_ENTITLEMENTS: Sources/Sundial/Sundial.entitlements
-        INFOPLIST_FILE: Sources/Sundial/Info.plist
+        PRODUCT_BUNDLE_IDENTIFIER: $(HALFSPENT_BUNDLE_PREFIX).HalfSpent
+        PRODUCT_NAME: HalfSpent
+        CODE_SIGN_ENTITLEMENTS: Sources/HalfSpent/HalfSpent.entitlements
+        INFOPLIST_FILE: Sources/HalfSpent/Info.plist
         INFOPLIST_KEY_LSUIElement: YES
-        INFOPLIST_KEY_CFBundleDisplayName: Sundial
+        INFOPLIST_KEY_CFBundleDisplayName: HalfSpent
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
       # A Debug build must not share the installed app's id: macOS can then drop the widget from
       # the desktop. The app group stays the same, so Debug reads the same board.
       configs:
         Debug:
-          PRODUCT_BUNDLE_IDENTIFIER: $(SUNDIAL_BUNDLE_PREFIX).Sundial.debug
-  SundialWidget:
+          PRODUCT_BUNDLE_IDENTIFIER: $(HALFSPENT_BUNDLE_PREFIX).HalfSpent.debug
+  HalfSpentWidget:
     type: app-extension
     platform: macOS
-    sources: [Sources/SundialWidget, Sources/SharedUI]
+    sources: [Sources/HalfSpentWidget, Sources/SharedUI]
     dependencies:
       - target: UsageCore
         embed: false
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: $(SUNDIAL_BUNDLE_PREFIX).Sundial.Widget
-        CODE_SIGN_ENTITLEMENTS: Sources/SundialWidget/SundialWidget.entitlements
-        INFOPLIST_FILE: Sources/SundialWidget/Info.plist
-        INFOPLIST_KEY_CFBundleDisplayName: Sundial
+        PRODUCT_BUNDLE_IDENTIFIER: $(HALFSPENT_BUNDLE_PREFIX).HalfSpent.Widget
+        CODE_SIGN_ENTITLEMENTS: Sources/HalfSpentWidget/HalfSpentWidget.entitlements
+        INFOPLIST_FILE: Sources/HalfSpentWidget/Info.plist
+        INFOPLIST_KEY_CFBundleDisplayName: HalfSpent
       configs:
         Debug:
-          PRODUCT_BUNDLE_IDENTIFIER: $(SUNDIAL_BUNDLE_PREFIX).Sundial.debug.Widget
+          PRODUCT_BUNDLE_IDENTIFIER: $(HALFSPENT_BUNDLE_PREFIX).HalfSpent.debug.Widget
   UsageCoreTests:
     type: bundle.unit-test
     platform: macOS
@@ -70,7 +70,7 @@ targets:
       - target: UsageCore
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: $(SUNDIAL_BUNDLE_PREFIX).Sundial.UsageCoreTests
+        PRODUCT_BUNDLE_IDENTIFIER: $(HALFSPENT_BUNDLE_PREFIX).HalfSpent.UsageCoreTests
   # Runs the real claude and codex, including logout, so only `make test-live` runs it.
   UsageCoreLiveTests:
     type: bundle.unit-test
@@ -80,7 +80,7 @@ targets:
       - target: UsageCore
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: $(SUNDIAL_BUNDLE_PREFIX).Sundial.UsageCoreLiveTests
+        PRODUCT_BUNDLE_IDENTIFIER: $(HALFSPENT_BUNDLE_PREFIX).HalfSpent.UsageCoreLiveTests
   # Compiles the app's and widget's own view files, minus their @main entry points.
   Snapshots:
     type: tool
@@ -88,20 +88,20 @@ targets:
     sources:
       - Sources/Snapshots
       - Sources/SharedUI
-      - path: Sources/Sundial
-        excludes: [SundialApp.swift, Info.plist, "*.entitlements"]
-      - path: Sources/SundialWidget
-        excludes: [SundialWidget.swift, Info.plist, "*.entitlements"]
+      - path: Sources/HalfSpent
+        excludes: [HalfSpentApp.swift, Info.plist, "*.entitlements"]
+      - path: Sources/HalfSpentWidget
+        excludes: [HalfSpentWidget.swift, Info.plist, "*.entitlements"]
     dependencies:
       - target: UsageCore
     settings:
       base:
         LD_RUNPATH_SEARCH_PATHS: "@executable_path"
 schemes:
-  Sundial:
+  HalfSpent:
     build:
       targets:
-        Sundial: all
+        HalfSpent: all
         # Built with the app so `make build` compiles every target, but never archived.
         UsageCoreTests: [run, test]
         UsageCoreLiveTests: [run, test]

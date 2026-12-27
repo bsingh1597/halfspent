@@ -2,7 +2,7 @@ import SwiftUI
 import UsageCore
 
 @main
-struct SundialApp: App {
+struct HalfSpentApp: App {
   @State private var model: BoardModel
 
   init() {

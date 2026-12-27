@@ -37,8 +37,8 @@ public struct CLIEnvironment: Sendable {
       appEnvironment: environment)
   }
 
-  static let pathBegin = "__SUNDIAL_PATH_BEGIN__"
-  static let pathEnd = "__SUNDIAL_PATH_END__"
+  static let pathBegin = "__HALFSPENT_PATH_BEGIN__"
+  static let pathEnd = "__HALFSPENT_PATH_END__"
 
   static func searchPath(fromShellOutput output: CLIOutput, of invocation: CLIInvocation)
     throws(ReadFailure) -> String

@@ -14,10 +14,10 @@ public enum BoardFile {
   /// The app group the app and the widget both sign with, which the build writes into each one's
   /// Info.plist from Local.xcconfig.
   static func appGroup() throws(StorageError) -> String {
-    guard let group = Bundle.main.object(forInfoDictionaryKey: "SundialAppGroup") as? String,
+    guard let group = Bundle.main.object(forInfoDictionaryKey: "HalfSpentAppGroup") as? String,
       !group.isEmpty
     else {
-      throw StorageError("\(Bundle.main.bundlePath) has no SundialAppGroup in its Info.plist")
+      throw StorageError("\(Bundle.main.bundlePath) has no HalfSpentAppGroup in its Info.plist")
     }
     return group
   }
@@ -53,7 +53,7 @@ public struct AccountHomes: Sendable {
 
   public static var standard: AccountHomes {
     AccountHomes(
-      root: FileManager.default.homeDirectoryForCurrentUser.appending(path: ".sundial"))
+      root: FileManager.default.homeDirectoryForCurrentUser.appending(path: ".halfspent"))
   }
 
   public var accountsFile: URL { root.appending(path: "accounts.json") }

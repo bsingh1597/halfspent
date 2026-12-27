@@ -10,10 +10,10 @@ final class CLILiveTests {
 
   init() throws {
     let base = try #require(
-      ProcessInfo.processInfo.environment["SUNDIAL_LIVE_TMPDIR"],
-      "Run these with make test-live, which sets SUNDIAL_LIVE_TMPDIR")
+      ProcessInfo.processInfo.environment["HALFSPENT_LIVE_TMPDIR"],
+      "Run these with make test-live, which sets HALFSPENT_LIVE_TMPDIR")
     root = URL(filePath: base, directoryHint: .isDirectory)
-      .appending(path: "sundial-live-\(UUID().uuidString)")
+      .appending(path: "halfspent-live-\(UUID().uuidString)")
     try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
   }
 
