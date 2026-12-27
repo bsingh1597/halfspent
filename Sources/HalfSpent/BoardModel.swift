@@ -37,6 +37,7 @@ final class BoardModel {
 
   private static let intervalKey = "refreshIntervalMinutes"
   private static let menuBarAccountKey = "menuBarAccountID"
+  private static let loginDefaultAppliedKey = "openAtLoginDefaultApplied"
 
   init() {
     UserDefaults.standard.register(defaults: [Self.intervalKey: RefreshInterval.preset.rawValue])
@@ -80,6 +81,10 @@ final class BoardModel {
   }
 
   func start() {
+    // A Debug build has its own bundle id, so it would add a second login item.
+    #if !DEBUG
+      applyOpenAtLoginDefault()
+    #endif
     Task { await refresh() }
     restartRefreshLoop()
   }
@@ -183,6 +188,17 @@ final class BoardModel {
   /// Whether macOS opens the app at login. macOS keeps this, under Login Items, so it is read
   /// fresh each time rather than saved here.
   var opensAtLogin: Bool { SMAppService.mainApp.status == .enabled }
+
+  /// Turns Open at Login on at the first launch only, so turning it off later lasts.
+  private func applyOpenAtLoginDefault() {
+    guard !UserDefaults.standard.bool(forKey: Self.loginDefaultAppliedKey) else { return }
+    do {
+      try SMAppService.mainApp.register()
+      UserDefaults.standard.set(true, forKey: Self.loginDefaultAppliedKey)
+    } catch {
+      problem = "Could not turn on Open at Login: \(error.localizedDescription)"
+    }
+  }
 
   func setOpensAtLogin(_ open: Bool) {
     do {

@@ -82,7 +82,7 @@ Then:
    make install
    ```
 
-   This builds a Release copy, puts it in `/Applications/HalfSpent.app`, and opens it. The gauge icon appears in your menu bar.
+   This builds a Release copy, puts it in `/Applications/HalfSpent.app`, and opens it. The gauge icon appears in your menu bar. From then on HalfSpent opens at login. To stop that, click **⋯** and turn off **Open at Login**.
 
 ## Add your accounts
 
@@ -98,7 +98,7 @@ The **⋯** menu also sets **Refresh Every** and **Open at Login**. Double-click
 
 ## Add the widget
 
-Right-click the desktop, choose **Edit Widgets**, and find **HalfSpent**. Pick the medium, large, or extra large size. The widget only shows what the app last read, so keep the app running. **Open at Login** does that for you.
+Right-click the desktop, choose **Edit Widgets**, and find **HalfSpent**. Pick the medium, large, or extra large size. The widget only shows what the app last read, so keep the app running. **Open at Login**, which is on unless you turn it off, starts it for you.
 
 ## Develop
 
