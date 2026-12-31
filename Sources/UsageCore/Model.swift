@@ -3,11 +3,13 @@ import Foundation
 public enum Provider: String, Codable, CaseIterable, Sendable {
   case claude
   case codex
+  case antigravity
 
   public var displayName: String {
     switch self {
     case .claude: "Claude"
     case .codex: "Codex"
+    case .antigravity: "Antigravity"
     }
   }
 }
@@ -62,16 +64,16 @@ public struct Account: Codable, Identifiable, Hashable, Sendable {
 }
 
 public struct UsageWindow: Codable, Hashable, Sendable {
-  /// The CLI's own name for the window, Claude's meter kind ("weekly_all") or Codex's limit id,
-  /// shown only when its length is unknown.
+  /// The CLI's own name for the window, Claude's meter kind ("weekly_all"), Codex's limit id or
+  /// Antigravity's bucket id, shown only when its length is unknown.
   public let title: String
-  /// What a scoped limit covers, by the CLI's name for it: a model ("Fable"), or for Claude a
-  /// surface. Nil for a limit every model draws on.
+  /// What a scoped limit covers, by the CLI's name for it: a model ("Fable"), for Claude also a
+  /// surface, or for Antigravity a group of models. Nil for a limit every model draws on.
   public let model: String?
   /// 0...100 exactly as the CLI reports it.
   public let usedPercent: Double
   /// Nil while the window hasn't started: Claude reports no reset for a 5-hour window until the
-  /// next request opens one.
+  /// next request opens one, and Antigravity none for any window until then.
   public let resetsAt: Date?
   /// The window's length in seconds. Nil when neither the CLI nor its documentation says.
   public let duration: TimeInterval?

@@ -130,8 +130,8 @@ struct CLIProcessTests {
         "OPENAI_API_KEY": "planted", "CODEX_HOME": "/planted/codex",
       ])
     let printEnv = ProviderCLI(
-      executableName: "env", homeVariable: "CLAUDE_CONFIG_DIR", loginArguments: [],
-      logoutArguments: [])
+      executableName: "env", homeVariable: "CLAUDE_CONFIG_DIR", environment: [:],
+      loginArguments: [], logoutArguments: [])
     let home = FileManager.default.temporaryDirectory
 
     let invocation = try env.invocation(of: printEnv, ["-0"], home: home)
@@ -141,6 +141,29 @@ struct CLIProcessTests {
       Set(output.stdout.split(separator: "\0").map(String.init)) == [
         "HOME=/Users/someone", "LANG=en_US.UTF-8", "PATH=/usr/bin:/bin",
         "CLAUDE_CONFIG_DIR=\(home.path)",
+      ])
+  }
+
+  @Test func agyRunsWithTheAccountsHomeAsItsHOMEAndWithoutItsUpdater() throws {
+    let bin = FileManager.default.temporaryDirectory
+      .appending(path: "halfspent-bin-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: bin) }
+    for provider in [Provider.claude, .antigravity] {
+      try FileManager.default.createSymbolicLink(
+        at: bin.appending(path: provider.cli.executableName),
+        withDestinationURL: URL(filePath: "/usr/bin/true"))
+    }
+    let env = CLIEnvironment(searchPath: bin.path, appEnvironment: ["HOME": "/Users/someone"])
+    let home = URL(filePath: "/Users/someone/.halfspent/account")
+
+    #expect(
+      try env.invocation(of: Provider.antigravity.cli, [], home: home).environment == [
+        "PATH": bin.path, "HOME": home.path, "AGY_CLI_DISABLE_AUTO_UPDATE": "true",
+      ])
+    #expect(
+      try env.invocation(of: Provider.claude.cli, [], home: home).environment == [
+        "PATH": bin.path, "HOME": "/Users/someone", "CLAUDE_CONFIG_DIR": home.path,
       ])
   }
 

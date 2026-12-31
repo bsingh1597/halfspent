@@ -65,6 +65,7 @@ public struct CLIEnvironment: Sendable {
     -> CLIInvocation
   {
     var environment = inherited
+    environment.merge(cli.environment) { _, fixed in fixed }
     environment["PATH"] = searchPath
     environment[cli.homeVariable] = home.path
     return CLIInvocation(

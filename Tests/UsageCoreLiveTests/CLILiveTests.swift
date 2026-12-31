@@ -25,7 +25,7 @@ final class CLILiveTests {
     }
   }
 
-  @Test func loginShellPathFindsBothCLIs() async throws {
+  @Test func loginShellPathFindsEveryCLI() async throws {
     let env = try await CLIEnvironment.fromLoginShell()
 
     for provider in Provider.allCases {
