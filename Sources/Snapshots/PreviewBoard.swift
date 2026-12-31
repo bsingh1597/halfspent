@@ -84,8 +84,8 @@ enum PreviewBoard {
   }
 
   /// The cases hardest to fit inside a dial, for the layout check: full and empty windows, the
-  /// longest time-left texts, three subdials, windows that have reset or not started, and every
-  /// state without usage.
+  /// longest time-left texts, three subdials in one scope or two, windows that have reset or not
+  /// started, and every state without usage.
   static func stress(now: Date) throws -> Board {
     let hour = 3600.0
     let week = 7 * 24 * hour
@@ -102,7 +102,9 @@ enum PreviewBoard {
     )
       throws -> AccountStatus
     {
-      let provider: Provider = folder.hasPrefix("claude") ? .claude : .codex
+      guard let provider = Provider(rawValue: String(folder.prefix { $0 != "-" })) else {
+        throw SnapshotError(description: "\(folder) names no provider")
+      }
       return AccountStatus(
         account: try Account(id: UUID(), provider: provider, folder: folder),
         reading: email.map {
@@ -147,6 +149,26 @@ enum PreviewBoard {
         [window("Week", 100, resetsIn: 6 * 24 * hour + 23 * hour, week)], failure: nil),
       try status("codex-2", nil, [], failure: .failed("codex timed out after 30 s")),
       try status("codex-3", nil, [], failure: nil),
+      try status(
+        "antigravity-1", "full@example.com",
+        [
+          window(
+            "gemini-weekly", model: "Gemini Models", 100, resetsIn: 6 * 24 * hour + 23 * hour, week),
+          window("gemini-5h", model: "Gemini Models", 100, resetsIn: 4 * hour + 59 * 60, 5 * hour),
+          window(
+            "3p-weekly", model: "Claude and GPT models", 100, resetsIn: 23 * hour + 59 * 60, week),
+          window(
+            "3p-5h", model: "Claude and GPT models", 100, resetsIn: 4 * hour + 59 * 60, 5 * hour),
+        ], failure: nil),
+      try status(
+        "antigravity-2", "idle@example.com",
+        [
+          window(
+            "gemini-weekly", model: "Gemini Models", 58, resetsIn: 3 * 24 * hour + 22 * hour, week),
+          window("gemini-5h", model: "Gemini Models", 76, resetsIn: 47 * 60, 5 * hour),
+          window("3p-weekly", model: "Claude and GPT models", 0, resetsIn: nil, week),
+          window("3p-5h", model: "Claude and GPT models", 0, resetsIn: nil, 5 * hour),
+        ], failure: nil),
     ])
   }
 

@@ -14,7 +14,7 @@ Read `DESIGN.md` before you change code. It says how HalfSpent works and why. A 
 
 Run `make ci` before you push. It runs the same checks as CI: the `swift-format` lint, the unsigned build and unit tests, and the layout check. `make format` fixes formatting.
 
-`make test-live` runs the real `claude` and `codex` against new, empty folders. CI cannot run it, because it needs both CLIs. Run it when you change how HalfSpent starts a CLI.
+`make test-live` runs the real `claude`, `codex`, and `agy` against new, empty folders. CI cannot run it, because it needs all three CLIs. Run it when you change how HalfSpent starts a CLI.
 
 ## Rules the code keeps
 
@@ -22,7 +22,7 @@ Run `make ci` before you push. It runs the same checks as CI: the `swift-format`
 - Each CLI gets only an allowlisted set of environment variables, plus the folder that decides the account.
 - HalfSpent has no third-party packages.
 - A read that fails says why. Do not add a fallback that hides a failure.
-- Unit tests never start `claude` or `codex`. They read the fixtures in `Fixtures/`. A new fixture is real CLI output, with emails and other personal data replaced by `example.com` values.
+- Unit tests never start `claude`, `codex`, or `agy`. They read the fixtures in `Fixtures/`. A new fixture is real CLI output, with emails and other personal data replaced by `example.com` values.
 
 ## Send a pull request
 

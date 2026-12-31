@@ -71,7 +71,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(HALFSPENT_BUNDLE_PREFIX).HalfSpent.UsageCoreTests
-  # Runs the real claude and codex, including logout, so only `make test-live` runs it.
+  # Runs the real claude, codex and agy, including logout, so only `make test-live` runs it.
   UsageCoreLiveTests:
     type: bundle.unit-test
     platform: macOS

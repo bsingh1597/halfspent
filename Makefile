@@ -17,12 +17,12 @@ build: generate
 	$(XCODEBUILD) -scheme HalfSpent build
 	-pluginkit -r "$(APP)/Contents/PlugIns/HalfSpentWidget.appex"
 
-# Hermetic: never starts claude or codex.
+# Hermetic: never starts claude, codex or agy.
 test: generate
 	$(XCODEBUILD) -scheme HalfSpent test
 	-pluginkit -r "$(APP)/Contents/PlugIns/HalfSpentWidget.appex"
 
-# Starts the real claude and codex, logout included, against new empty homes under $TMPDIR.
+# Starts the real claude, codex and agy, logout included, against new empty homes under $TMPDIR.
 test-live: generate
 	TEST_RUNNER_HALFSPENT_LIVE_TMPDIR="$${TMPDIR:?TMPDIR must name a directory for the test homes}" \
 		$(XCODEBUILD) -scheme UsageCoreLiveTests test

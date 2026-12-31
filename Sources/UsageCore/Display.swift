@@ -70,16 +70,15 @@ extension UsageWindow {
     return "\(minutes)m"
   }
 
-  /// The small label a subdial carries: the model of a per-model window ("Fable"), otherwise the
-  /// window's length ("5h", "7d"), otherwise its title.
-  public var shortLabel: String {
-    model ?? length(.narrow) ?? title
-  }
-
   /// The caption under a dial's main figure: its length spelled out ("7 days", "5 hours"),
   /// otherwise its title.
   public var lengthCaption: String {
     length(.wide) ?? title
+  }
+
+  /// The same without the room to spell it out: "7d", "5h".
+  fileprivate var shortLengthCaption: String {
+    length(.narrow) ?? title
   }
 
   private func length(_ width: Duration.UnitsFormatStyle.UnitWidth) -> String? {
@@ -92,8 +91,25 @@ extension UsageWindow {
 /// How one account's dial shows its reading: `main` around the bezel, every other window in a
 /// subdial.
 public struct DialLayout: Hashable, Sendable {
+  public struct Subdial: Hashable, Sendable {
+    public let window: UsageWindow
+    public let label: String
+    /// True on the first subdial of a scope that has several, other than the main window's.
+    /// Their labels are lengths, so a hairline before this one tells the scopes apart.
+    public let startsScope: Bool
+  }
+
   public let main: UsageWindow
-  public let subdials: [UsageWindow]
+  public let subdials: [Subdial]
+
+  /// What each side of the hairlines covers, one line a side in the dial's order, with the same
+  /// "|" before each side that follows a hairline: "Gemini Models", "| Claude and GPT models".
+  /// `unscoped` names a side every model draws on. Nil for a dial without a hairline.
+  public func legend(unscoped: String) -> [String]? {
+    let started = subdials.filter(\.startsScope).map { "| \($0.window.model ?? unscoped)" }
+    guard !started.isEmpty else { return nil }
+    return [main.model ?? unscoped] + started
+  }
 }
 
 extension Reading {
@@ -101,16 +117,38 @@ extension Reading {
   /// once every window has reset since this reading.
   public func compactLead(at now: Date) -> UsageWindow? {
     windows.filter { $0.usedPercent(at: now) != nil }.max { $0.usedPercent < $1.usedPercent }
-      ?? dialLayout?.main
+      ?? mainWindow
   }
 
   /// The longest limit every model draws on leads, Claude's and Codex's week. Without one, the
   /// longest window leads. The other windows keep their order as subdials.
   public var dialLayout: DialLayout? {
+    guard let main = mainWindow else { return nil }
+    var startedScopes: Set<String?> = [main.model]
+    let subdials = windows.filter { $0 != main }.map { window in
+      DialLayout.Subdial(
+        window: window, label: shortLabel(of: window),
+        startsScope: !isAloneInItsScope(window) && startedScopes.insert(window.model).inserted)
+    }
+    return DialLayout(main: main, subdials: subdials)
+  }
+
+  /// The small label of a window: its scope ("Fable") when it is the only window of a scope other
+  /// than the main window's, otherwise its length ("5h", "7d"), otherwise its title.
+  public func shortLabel(of window: UsageWindow) -> String {
+    if let scope = window.model, scope != mainWindow?.model, isAloneInItsScope(window) {
+      return scope
+    }
+    return window.shortLengthCaption
+  }
+
+  private var mainWindow: UsageWindow? {
     let longer = { (a: UsageWindow, b: UsageWindow) in (a.duration ?? 0) < (b.duration ?? 0) }
-    let main = windows.filter { $0.model == nil }.max(by: longer) ?? windows.max(by: longer)
-    guard let main else { return nil }
-    return DialLayout(main: main, subdials: windows.filter { $0 != main })
+    return windows.filter { $0.model == nil }.max(by: longer) ?? windows.max(by: longer)
+  }
+
+  private func isAloneInItsScope(_ window: UsageWindow) -> Bool {
+    windows.count { $0.model == window.model } == 1
   }
 }
 

@@ -9,7 +9,7 @@ struct DialLayers: OptionSet {
 
   /// The ticks and the pointer.
   static let bezel = DialLayers(rawValue: 1 << 0)
-  /// The subdials' rings.
+  /// The subdials' rings, and the hairline between scopes.
   static let rings = DialLayers(rawValue: 1 << 1)
   /// Every figure, caption, label and button.
   static let text = DialLayers(rawValue: 1 << 2)
@@ -75,12 +75,25 @@ struct AccountDial: View {
           // Three subdials shrink and close up so the row still fits across the dial.
           let three = layout.subdials.count > 2
           let subdialScale = scale * (three ? 0.78 : 1)
+          // A hairline between scopes sits in the gap between two rings. The rings move apart for
+          // it, but the time texts, when they are wider than that, set the row's width and close
+          // up instead.
+          let scoped = layout.subdials.contains(where: \.startsScope)
+          let columnWidth = (SubDial.ringSize + (scoped ? 4 : 0)) * subdialScale
+          let spacing = (three ? (scoped ? 4 : 5) : 12) * subdialScale
           Figure(window: lead, now: now, scale: scale, size: 28)
             .layer(.text, of: layers)
             .offset(y: -27 * scale)
-          HStack(spacing: (three ? 5 : 12) * subdialScale) {
-            ForEach(layout.subdials, id: \.self) { window in
-              SubDial(window: window, now: now, scale: subdialScale)
+          HStack(spacing: spacing) {
+            ForEach(layout.subdials, id: \.self) { subdial in
+              SubDial(subdial: subdial, now: now, scale: subdialScale)
+                .frame(minWidth: columnWidth)
+                .overlay(alignment: .topLeading) {
+                  if subdial.startsScope {
+                    ScopeHairline(scale: subdialScale)
+                      .offset(x: -(spacing + ScopeHairline.width * subdialScale) / 2)
+                  }
+                }
             }
           }
           .offset(y: 23 * scale)
@@ -145,7 +158,7 @@ private struct Figure: View {
       )
       .animation(reveal.animation, value: reveal.shown)
       if showsCaption {
-        Text(windowCaption(window, now: now, short: false))
+        Text(windowCaption(window.lengthCaption, window, now: now))
           .font(.system(size: 9.5 * scale))
           .monospacedDigit()
           .foregroundStyle(.secondary)
@@ -242,9 +255,25 @@ private struct UsagePointer: View {
   }
 }
 
+/// Sets the subdials of one scope apart from those before them.
+private struct ScopeHairline: View {
+  let scale: CGFloat
+
+  static let width: CGFloat = 1
+
+  @Environment(\.dialLayers) private var layers
+
+  var body: some View {
+    Rectangle()
+      .fill(.secondary)
+      .frame(width: Self.width * scale, height: SubDial.ringSize * scale)
+      .layer(.rings, of: layers)
+  }
+}
+
 /// A small ring for one more window: its percent and label inside, its time left beneath.
 private struct SubDial: View {
-  let window: UsageWindow
+  let subdial: DialLayout.Subdial
   let now: Date
   let scale: CGFloat
 
@@ -253,9 +282,12 @@ private struct SubDial: View {
   @Environment(\.locale) private var locale
   @Environment(\.dialLayers) private var layers
 
+  static let ringSize: CGFloat = 32
+
   var body: some View {
+    let window = subdial.window
     let used = window.usedPercent(at: now)
-    let size = 32 * scale
+    let size = Self.ringSize * scale
     VStack(spacing: 3 * scale) {
       ZStack {
         ZStack {
@@ -284,7 +316,7 @@ private struct SubDial: View {
           .minimumScaleFactor(0.6)
           .animation(reveal.animation, value: reveal.shown)
           // The label sits below the middle, where the ring is narrower.
-          Text(window.shortLabel)
+          Text(subdial.label)
             .font(.system(size: 7 * scale))
             .foregroundStyle(.secondary)
             .lineLimit(1)
@@ -309,8 +341,8 @@ private struct SubDial: View {
   }
 }
 
-/// A dial with the account's name beneath, and the time of the last good read when the latest
-/// one failed.
+/// A dial with the account's name beneath, then the time of the last good read when the latest
+/// one failed, otherwise the legend of a dial with a hairline.
 struct DialCell: View {
   let status: AccountStatus
   /// `Board.displayName(of:)`, which needs the other accounts to tell same-named emails apart.
@@ -338,22 +370,45 @@ struct DialCell: View {
           .font(.system(size: max(10, 13 * scale), weight: .semibold))
           .lineLimit(1)
           .truncationMode(.middle)
-        Text(note?.text ?? (compact ? compactCaption : nil) ?? " ")
-          .font(.system(size: max(8.5, 10 * scale)))
-          .monospacedDigit()
-          .foregroundStyle(.secondary)
-          .lineLimit(1)
-          .help(note?.failure ?? "")
+        ForEach(Array(caption.lines.enumerated()), id: \.offset) { _, line in
+          Text(line)
+            .font(.system(size: max(8.5, caption.size * scale)))
+            .monospacedDigit()
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .help(note?.failure ?? "")
+        }
       }
     }
     .frame(width: diameter * Self.widthRatio)
+  }
+
+  /// The lines under the name, with their font size on a 140 pt dial: the age of a stale reading,
+  /// a compact dial's caption, or the legend, which is set smaller. One blank line when there is
+  /// none of these.
+  private var caption: (lines: [String], size: CGFloat) {
+    if let note { return ([note.text], 10) }
+    if compact { return ([compactCaption ?? " "], 10) }
+    return Self.legend(of: status).map { ($0, 8.5) } ?? ([" "], 10)
+  }
+
+  /// Which models each side of the dial's hairline covers. Nil for a stale reading, whose line
+  /// says its age.
+  private static func legend(of status: AccountStatus) -> [String]? {
+    guard case .usage(let reading, nil) = status.display else { return nil }
+    return reading.dialLayout?.legend(unscoped: status.account.provider.displayName)
+  }
+
+  /// How many lines a full dial of `status` has under its name.
+  static func captionLineCount(of status: AccountStatus) -> Int {
+    legend(of: status)?.count ?? 1
   }
 
   /// What a compact dial has no room for: its lead window and time left, or why it has none.
   private var compactCaption: String? {
     switch status.display {
     case .usage(let reading, _):
-      reading.compactLead(at: now).map { windowCaption($0, now: now, short: true) }
+      reading.compactLead(at: now).map { windowCaption(reading.shortLabel(of: $0), $0, now: now) }
     case .unreadable: "Couldn’t read"
     case .notReadYet: "Reading…"
     case .notSignedIn: nil
@@ -386,7 +441,7 @@ struct ProviderDials<Cell: View>: View {
         let lengths = BalancedRows.lengths(count: statuses.count, maxPerRow: maxPerRow)
         ForEach(Array(lengths.enumerated()), id: \.offset) { row, length in
           let start = lengths[..<row].reduce(0, +)
-          HStack(spacing: 0) {
+          HStack(alignment: .top, spacing: 0) {
             ForEach(start..<start + length, id: \.self) { index in
               cell(statuses[index], index)
             }
@@ -398,11 +453,10 @@ struct ProviderDials<Cell: View>: View {
   }
 }
 
-/// "7 days · 2d 9h", or "7d · 2d 9h" where there is no room to spell the length out, with
-/// `UsageWindow.timeLeft` for a window that has reset or hasn't started.
-private func windowCaption(_ window: UsageWindow, now: Date, short: Bool) -> String {
-  let length = short ? window.shortLabel : window.lengthCaption
-  return "\(length) · \(window.timeLeft(at: now))"
+/// "7 days · 2d 9h", or "7d · 2d 9h" with the short label where there is no room to spell the
+/// length out, with `UsageWindow.timeLeft` for a window that has reset or hasn't started.
+private func windowCaption(_ label: String, _ window: UsageWindow, now: Date) -> String {
+  "\(label) · \(window.timeLeft(at: now))"
 }
 
 /// A whole percent with its sign set smaller, "31%", rolling between values. "—" when there is

@@ -34,15 +34,16 @@ func wholePercent(_ usedPercent: Double) -> Int {
   Int(usedPercent.rounded())
 }
 
-/// "7 days: 31% used, resets Thu 2:37 AM", the tooltip on a dial and each subdial.
+/// "7 days: 31% used, resets Thu 2:37 AM", the tooltip on a dial and each subdial. A scoped limit
+/// says what it covers first: "Fable, 7 days: 8% used, …".
 func windowHelp(_ window: UsageWindow, now: Date, calendar: Calendar, locale: Locale) -> String {
-  let length = window.lengthCaption
-  guard let used = window.usedPercent(at: now) else { return "\(length): reset since this reading" }
+  let name = [window.model, window.lengthCaption].compactMap(\.self).joined(separator: ", ")
+  guard let used = window.usedPercent(at: now) else { return "\(name): reset since this reading" }
   guard let resetsAt = window.resetsAt else {
-    return "\(length): \(percentText(used)) used, starts with the next request"
+    return "\(name): \(percentText(used)) used, starts with the next request"
   }
   let resets = ShortTime.text(resetsAt, now: now, calendar: calendar, locale: locale)
-  return "\(length): \(percentText(used)) used, resets \(resets)"
+  return "\(name): \(percentText(used)) used, resets \(resets)"
 }
 
 func providerGroups(_ board: Board) -> [(provider: Provider, statuses: [AccountStatus])] {

@@ -10,7 +10,7 @@ struct HalfSpentWidget: Widget {
         .containerBackground(.background, for: .widget)
     }
     .configurationDisplayName(appName)
-    .description("Usage limits of your Claude and Codex accounts.")
+    .description("Usage limits of your Claude, Codex and Antigravity accounts.")
     .supportedFamilies([.systemMedium, .systemLarge, .systemExtraLarge])
   }
 }

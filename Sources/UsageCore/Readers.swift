@@ -3,6 +3,8 @@ import Foundation
 public struct ProviderCLI: Sendable {
   public let executableName: String
   public let homeVariable: String
+  /// Set on every run HalfSpent starts, but not in `login.command`, which the user runs.
+  public let environment: [String: String]
   public let loginArguments: [String]
   public let logoutArguments: [String]
 }
@@ -12,6 +14,7 @@ extension Provider {
     switch self {
     case .claude: try await readClaude(home: home, env: env)
     case .codex: try await readCodex(home: home, env: env)
+    case .antigravity: try await readAntigravity(home: home, env: env)
     }
   }
 
@@ -19,11 +22,18 @@ extension Provider {
     switch self {
     case .claude:
       ProviderCLI(
-        executableName: "claude", homeVariable: "CLAUDE_CONFIG_DIR",
+        executableName: "claude", homeVariable: "CLAUDE_CONFIG_DIR", environment: [:],
         loginArguments: ["auth", "login"], logoutArguments: ["auth", "logout"])
     case .codex:
       ProviderCLI(
-        executableName: "codex", homeVariable: "CODEX_HOME",
+        executableName: "codex", homeVariable: "CODEX_HOME", environment: [:],
+        loginArguments: ["login"], logoutArguments: ["logout"])
+    case .antigravity:
+      // agy has no variable for its config folder, so the account's home is its whole HOME. Each
+      // run would otherwise start a background self-update.
+      ProviderCLI(
+        executableName: "agy", homeVariable: "HOME",
+        environment: ["AGY_CLI_DISABLE_AUTO_UPDATE": "true"],
         loginArguments: ["login"], logoutArguments: ["logout"])
     }
   }
@@ -51,4 +61,17 @@ private func readCodex(home: URL, env: CLIEnvironment) async throws(ReadFailure)
     appServer, sending: CodexAppServerParser.requestLines,
     until: CodexAppServerParser.hasAllResponses)
   return try CodexAppServerParser.reading(from: lines, now: .now)
+}
+
+/// Reads the login first, because `agy usage` signed out only prints an error for people.
+private func readAntigravity(home: URL, env: CLIEnvironment) async throws(ReadFailure) -> Reading {
+  let cli = Provider.antigravity.cli
+  let loginStatus = try env.invocation(of: cli, ["login", "--status"], home: home)
+  let email = try AntigravityUsageParser.email(
+    fromLoginStatus: try await CLIProcess.run(loginStatus))
+
+  let usage = try env.invocation(of: cli, ["usage", "--json"], home: home)
+  let windows = try AntigravityUsageParser.windows(
+    fromUsage: try await CLIProcess.run(usage).requireStdout(of: usage))
+  return Reading(email: email, windows: windows, fetchedAt: .now)
 }
