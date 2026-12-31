@@ -370,9 +370,9 @@ struct DialCell: View {
           .font(.system(size: max(10, 13 * scale), weight: .semibold))
           .lineLimit(1)
           .truncationMode(.middle)
-        ForEach(Array(captionLines.enumerated()), id: \.offset) { _, line in
+        ForEach(Array(caption.lines.enumerated()), id: \.offset) { _, line in
           Text(line)
-            .font(.system(size: max(8.5, 10 * scale)))
+            .font(.system(size: max(8.5, caption.size * scale)))
             .monospacedDigit()
             .foregroundStyle(.secondary)
             .lineLimit(1)
@@ -383,12 +383,13 @@ struct DialCell: View {
     .frame(width: diameter * Self.widthRatio)
   }
 
-  /// The lines under the name: the age of a stale reading, a compact dial's caption, or the
-  /// legend. One blank line when there is none of these.
-  private var captionLines: [String] {
-    if let note { return [note.text] }
-    if compact { return [compactCaption ?? " "] }
-    return Self.legend(of: status) ?? [" "]
+  /// The lines under the name, with their font size on a 140 pt dial: the age of a stale reading,
+  /// a compact dial's caption, or the legend, which is set smaller. One blank line when there is
+  /// none of these.
+  private var caption: (lines: [String], size: CGFloat) {
+    if let note { return ([note.text], 10) }
+    if compact { return ([compactCaption ?? " "], 10) }
+    return Self.legend(of: status).map { ($0, 8.5) } ?? ([" "], 10)
   }
 
   /// Which models each side of the dial's hairline covers. Nil for a stale reading, whose line
