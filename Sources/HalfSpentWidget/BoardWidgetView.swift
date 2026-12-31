@@ -137,8 +137,8 @@ private struct DialBoard: View {
   }
 }
 
-/// Every account in one row of compact dials, Claude's then Codex's with a hairline between, for
-/// a widget too short for stacked sections.
+/// Every account in one row of compact dials, one provider's after another's with a hairline
+/// between, for a widget too short for stacked sections.
 private struct DialStrip: View {
   let board: Board
   let now: Date

@@ -208,7 +208,8 @@ struct DisplayTests {
 
     #expect(claudeLayout.main.usedPercent == 31)
     #expect(claudeLayout.main.lengthCaption == "7 days")
-    #expect(claudeLayout.subdials.map(\.shortLabel) == ["5h", "Fable"])
+    #expect(claudeLayout.subdials.map(\.label) == ["5h", "Fable"])
+    #expect(claudeLayout.subdials.map(\.startsScope) == [false, false])
 
     let codexWeekOnly = try #require(
       reading("b@example.com", [window("Week", 3, resetsInMinutes: 60, lengthInMinutes: 10080)])
@@ -225,7 +226,7 @@ struct DisplayTests {
         ]
       ).dialLayout)
     #expect(codexWithShortWindow.main.usedPercent == 61)
-    #expect(codexWithShortWindow.subdials.map(\.shortLabel) == ["5h"])
+    #expect(codexWithShortWindow.subdials.map(\.label) == ["5h"])
 
     let codexWithModelLimit = try #require(
       reading(
@@ -236,7 +237,7 @@ struct DisplayTests {
         ]
       ).dialLayout)
     #expect(codexWithModelLimit.main.usedPercent == 12)
-    #expect(codexWithModelLimit.subdials.map(\.shortLabel) == ["GPT-5.5"])
+    #expect(codexWithModelLimit.subdials.map(\.label) == ["GPT-5.5"])
 
     let noWeek = try #require(
       reading(
@@ -248,6 +249,51 @@ struct DisplayTests {
       ).dialLayout)
     #expect(noWeek.main.title == "2d")
     #expect(reading("e@example.com", []).dialLayout == nil)
+  }
+
+  @Test func aScopeWithSeveralWindowsIsLabelledByLengthAndStartsAGroup() throws {
+    let antigravity = reading(
+      "a@example.com",
+      try AntigravityUsageParser.windows(
+        fromUsage: Fixture.text("antigravity-usage-signed-in.json")))
+    let layout = try #require(antigravity.dialLayout)
+
+    #expect(layout.main.title == "gemini-weekly")
+    #expect(layout.subdials.map(\.window.title) == ["gemini-5h", "3p-weekly", "3p-5h"])
+    #expect(layout.subdials.map(\.label) == ["5h", "7d", "5h"])
+    #expect(layout.subdials.map(\.startsScope) == [false, true, false])
+    #expect(antigravity.shortLabel(of: layout.main) == "7d")
+  }
+
+  @Test func eachScopeIsGroupedOrNamedByHowManyWindowsItHas() throws {
+    let layout = try #require(
+      reading(
+        "a@example.com",
+        [
+          window("codex", 12, resetsInMinutes: 30, lengthInMinutes: 300),
+          window("codex", 3, resetsInMinutes: 60, lengthInMinutes: 10080),
+          window("gpt-5.5", model: "GPT-5.5", 40, resetsInMinutes: 30, lengthInMinutes: 300),
+          window("gpt-5.5", model: "GPT-5.5", 80, resetsInMinutes: 60, lengthInMinutes: 10080),
+          window("mini", model: "Mini", 5, resetsInMinutes: 60, lengthInMinutes: 10080),
+        ]
+      ).dialLayout)
+
+    #expect(layout.main.usedPercent == 3)
+    #expect(layout.subdials.map(\.label) == ["5h", "5h", "7d", "Mini"])
+    #expect(layout.subdials.map(\.startsScope) == [false, true, false, false])
+  }
+
+  @Test func aMainWindowIsLabelledByItsLengthEvenWhenItIsAloneInItsScope() throws {
+    let scoped = reading(
+      "a@example.com",
+      [
+        window("gpt-5.5", model: "GPT-5.5", 80, resetsInMinutes: 60, lengthInMinutes: 10080),
+        window("mini", model: "Mini", 5, resetsInMinutes: 30, lengthInMinutes: 300),
+      ])
+    let layout = try #require(scoped.dialLayout)
+
+    #expect(scoped.shortLabel(of: layout.main) == "7d")
+    #expect(layout.subdials.map(\.label) == ["Mini"])
   }
 
   @Test func aCompactDialLeadsWithTheLiveWindowNearestItsLimitOrElseTheMainOne() {
@@ -306,13 +352,13 @@ struct DisplayTests {
   func aWindowIsCaptionedByItsLength(minutes: Double, caption: String, label: String) {
     let window = window("Week", 1, resetsInMinutes: 10, lengthInMinutes: minutes)
     #expect(window.lengthCaption == caption)
-    #expect(window.shortLabel == label)
+    #expect(reading("a@example.com", [window]).shortLabel(of: window) == label)
   }
 
   @Test func aWindowWithoutALengthIsCaptionedByItsTitle() {
     let window = window("Weird", 1, resetsInMinutes: 10)
     #expect(window.lengthCaption == "Weird")
-    #expect(window.shortLabel == "Weird")
+    #expect(reading("a@example.com", [window]).shortLabel(of: window) == "Weird")
   }
 
   @Test(arguments: [
