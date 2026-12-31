@@ -263,7 +263,8 @@ struct DisplayTests {
     #expect(layout.subdials.map(\.window.title) == ["gemini-5h", "3p-weekly", "3p-5h"])
     #expect(layout.subdials.map(\.label) == ["5h", "7d", "5h"])
     #expect(layout.subdials.map(\.startsScope) == [false, true, false])
-    #expect(layout.legend(unscoped: "Antigravity") == "Gemini Models | Claude and GPT models")
+    #expect(
+      layout.legend(unscoped: "Antigravity") == ["Gemini Models", "| Claude and GPT models"])
     #expect(antigravity.shortLabel(of: layout.main) == "7d")
   }
 
@@ -283,7 +284,7 @@ struct DisplayTests {
     #expect(layout.main.usedPercent == 3)
     #expect(layout.subdials.map(\.label) == ["5h", "5h", "7d", "Mini"])
     #expect(layout.subdials.map(\.startsScope) == [false, true, false, false])
-    #expect(layout.legend(unscoped: "Codex") == "Codex | GPT-5.5")
+    #expect(layout.legend(unscoped: "Codex") == ["Codex", "| GPT-5.5"])
   }
 
   @Test func aMainWindowIsLabelledByItsLengthEvenWhenItIsAloneInItsScope() throws {

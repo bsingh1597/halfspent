@@ -102,13 +102,13 @@ public struct DialLayout: Hashable, Sendable {
   public let main: UsageWindow
   public let subdials: [Subdial]
 
-  /// What each side of the hairlines covers, in the dial's order with the same "|" between them:
-  /// "Gemini Models | Claude and GPT models". `unscoped` names a side every model draws on. Nil
-  /// for a dial without a hairline.
-  public func legend(unscoped: String) -> String? {
-    let started = subdials.filter(\.startsScope).map(\.window.model)
+  /// What each side of the hairlines covers, one line a side in the dial's order, with the same
+  /// "|" before each side that follows a hairline: "Gemini Models", "| Claude and GPT models".
+  /// `unscoped` names a side every model draws on. Nil for a dial without a hairline.
+  public func legend(unscoped: String) -> [String]? {
+    let started = subdials.filter(\.startsScope).map { "| \($0.window.model ?? unscoped)" }
     guard !started.isEmpty else { return nil }
-    return ([main.model] + started).map { $0 ?? unscoped }.joined(separator: " | ")
+    return [main.model ?? unscoped] + started
   }
 }
 

@@ -91,9 +91,19 @@ private struct DialBoard: View {
   var body: some View {
     GeometryReader { geometry in
       let groups = providerGroups(board)
-      let diameter = Self.diameter(
-        for: groups.map(\.statuses.count), maxPerRow: maxPerRow, sideBySide: sideBySide,
-        in: geometry.size)
+      let counts = groups.map(\.statuses.count)
+      let fullDiameter = Self.diameter(
+        for: counts,
+        captionLines: groups.map { $0.statuses.map(DialCell.captionLineCount).max() ?? 1 },
+        maxPerRow: maxPerRow, sideBySide: sideBySide, in: geometry.size)
+      let compact = fullDiameter < Self.fullDialMinimum
+      // A compact dial has one line under its name, so it needs no room for a legend.
+      let diameter =
+        compact
+        ? Self.diameter(
+          for: counts, captionLines: counts.map { _ in 1 }, maxPerRow: maxPerRow,
+          sideBySide: sideBySide, in: geometry.size)
+        : fullDiameter
       VStack(alignment: .leading, spacing: Self.spacing) {
         let sections = ForEach(groups, id: \.provider) { group in
           ProviderDials(
@@ -102,7 +112,7 @@ private struct DialBoard: View {
           ) { status, _ in
             DialCell(
               status: status, name: board.displayName(of: status), now: now, diameter: diameter,
-              compact: diameter < Self.fullDialMinimum)
+              compact: compact)
           }
         }
         Spacer(minLength: 0)
@@ -118,19 +128,22 @@ private struct DialBoard: View {
     }
   }
 
-  /// A row is a cell, `DialCell.widthRatio` of the dial across, plus the name lines beneath.
-  static func diameter(for counts: [Int], maxPerRow: Int, sideBySide: Bool, in size: CGSize)
-    -> CGFloat
-  {
+  /// A row is a cell, `DialCell.widthRatio` of the dial across, plus the lines beneath: the name
+  /// and, for each section, `captionLines` more.
+  static func diameter(
+    for counts: [Int], captionLines: [Int], maxPerRow: Int, sideBySide: Bool, in size: CGSize
+  ) -> CGFloat {
     let rows = counts.map { BalancedRows.lengths(count: $0, maxPerRow: maxPerRow) }
     let widths = rows.compactMap(\.first)
     let widest = CGFloat(sideBySide ? widths.reduce(0, +) : widths.max() ?? 1)
     let rowCount = CGFloat(
       sideBySide ? rows.map(\.count).max() ?? 1 : rows.map(\.count).reduce(0, +))
     let sections = CGFloat(sideBySide ? 1 : counts.count)
+    let textHeights = zip(rows, captionLines).map { CGFloat($0.count) * (14 + 12 * CGFloat($1)) }
     let fixed =
       sections * (captionHeight + spacing) + WidgetFooter.height
-      + (rowCount - 1) * spacing + rowCount * 26
+      + (rowCount - 1) * spacing
+      + (sideBySide ? textHeights.max() ?? 0 : textHeights.reduce(0, +))
     let acrossLimit = size.width / widest / DialCell.widthRatio
     let downLimit = (size.height - fixed) / max(rowCount, 1) / 1.15
     return max(0, min(acrossLimit, downLimit))

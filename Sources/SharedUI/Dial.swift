@@ -341,8 +341,8 @@ private struct SubDial: View {
   }
 }
 
-/// A dial with the account's name beneath, then one line: the time of the last good read when
-/// the latest one failed, otherwise the legend of a dial with a hairline.
+/// A dial with the account's name beneath, then the time of the last good read when the latest
+/// one failed, otherwise the legend of a dial with a hairline.
 struct DialCell: View {
   let status: AccountStatus
   /// `Board.displayName(of:)`, which needs the other accounts to tell same-named emails apart.
@@ -370,24 +370,37 @@ struct DialCell: View {
           .font(.system(size: max(10, 13 * scale), weight: .semibold))
           .lineLimit(1)
           .truncationMode(.middle)
-        Text(note?.text ?? (compact ? compactCaption : legend) ?? " ")
-          .font(.system(size: max(8.5, 10 * scale)))
-          .monospacedDigit()
-          .foregroundStyle(.secondary)
-          .lineLimit(1)
-          .minimumScaleFactor(0.6)
-          // Keeps the legends of neighboring dials apart.
-          .padding(.horizontal, 6 * scale)
-          .help(note?.failure ?? "")
+        ForEach(Array(captionLines.enumerated()), id: \.offset) { _, line in
+          Text(line)
+            .font(.system(size: max(8.5, 10 * scale)))
+            .monospacedDigit()
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .help(note?.failure ?? "")
+        }
       }
     }
     .frame(width: diameter * Self.widthRatio)
   }
 
-  /// Which models each side of the dial's hairline covers.
-  private var legend: String? {
-    guard case .usage(let reading, _) = status.display else { return nil }
+  /// The lines under the name: the age of a stale reading, a compact dial's caption, or the
+  /// legend. One blank line when there is none of these.
+  private var captionLines: [String] {
+    if let note { return [note.text] }
+    if compact { return [compactCaption ?? " "] }
+    return Self.legend(of: status) ?? [" "]
+  }
+
+  /// Which models each side of the dial's hairline covers. Nil for a stale reading, whose line
+  /// says its age.
+  private static func legend(of status: AccountStatus) -> [String]? {
+    guard case .usage(let reading, nil) = status.display else { return nil }
     return reading.dialLayout?.legend(unscoped: status.account.provider.displayName)
+  }
+
+  /// How many lines a full dial of `status` has under its name.
+  static func captionLineCount(of status: AccountStatus) -> Int {
+    legend(of: status)?.count ?? 1
   }
 
   /// What a compact dial has no room for: its lead window and time left, or why it has none.
@@ -427,7 +440,7 @@ struct ProviderDials<Cell: View>: View {
         let lengths = BalancedRows.lengths(count: statuses.count, maxPerRow: maxPerRow)
         ForEach(Array(lengths.enumerated()), id: \.offset) { row, length in
           let start = lengths[..<row].reduce(0, +)
-          HStack(spacing: 0) {
+          HStack(alignment: .top, spacing: 0) {
             ForEach(start..<start + length, id: \.self) { index in
               cell(statuses[index], index)
             }
