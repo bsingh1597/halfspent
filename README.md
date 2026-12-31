@@ -36,7 +36,7 @@ The picture above is sample data, and it shows most of what a dial can tell you.
 
 Two more states don't appear in the picture. "0%" over "idle" means a limit's window hasn't started, and your next request starts it. "—" over "reset" means the limit has reset since the last reading, and HalfSpent is already reading it again.
 
-An Antigravity dial isn't in the picture either. Its big number is the Gemini week, and the first small dial is the Gemini 5-hour limit. After a thin line come the week and the 5 hours for Claude and GPT models. Hover over one of its dials to see which models it covers.
+An Antigravity dial isn't in the picture either. Its big number is the Gemini week, and the first small dial is the Gemini 5-hour limit. After a line come the week and the 5 hours for Claude and GPT models. The words under the name say which side is which, with the same line between them: "Gemini Models | Claude and GPT models".
 
 ## Keep the board in view
 

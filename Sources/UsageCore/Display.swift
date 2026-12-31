@@ -101,6 +101,15 @@ public struct DialLayout: Hashable, Sendable {
 
   public let main: UsageWindow
   public let subdials: [Subdial]
+
+  /// What each side of the hairlines covers, in the dial's order with the same "|" between them:
+  /// "Gemini Models | Claude and GPT models". `unscoped` names a side every model draws on. Nil
+  /// for a dial without a hairline.
+  public func legend(unscoped: String) -> String? {
+    let started = subdials.filter(\.startsScope).map(\.window.model)
+    guard !started.isEmpty else { return nil }
+    return ([main.model] + started).map { $0 ?? unscoped }.joined(separator: " | ")
+  }
 }
 
 extension Reading {

@@ -265,7 +265,7 @@ private struct ScopeHairline: View {
 
   var body: some View {
     Rectangle()
-      .fill(.primary.opacity(0.22))
+      .fill(.secondary)
       .frame(width: Self.width * scale, height: SubDial.ringSize * scale)
       .layer(.rings, of: layers)
   }
@@ -341,8 +341,8 @@ private struct SubDial: View {
   }
 }
 
-/// A dial with the account's name beneath, and the time of the last good read when the latest
-/// one failed.
+/// A dial with the account's name beneath, then one line: the time of the last good read when
+/// the latest one failed, otherwise the legend of a dial with a hairline.
 struct DialCell: View {
   let status: AccountStatus
   /// `Board.displayName(of:)`, which needs the other accounts to tell same-named emails apart.
@@ -370,15 +370,24 @@ struct DialCell: View {
           .font(.system(size: max(10, 13 * scale), weight: .semibold))
           .lineLimit(1)
           .truncationMode(.middle)
-        Text(note?.text ?? (compact ? compactCaption : nil) ?? " ")
+        Text(note?.text ?? (compact ? compactCaption : legend) ?? " ")
           .font(.system(size: max(8.5, 10 * scale)))
           .monospacedDigit()
           .foregroundStyle(.secondary)
           .lineLimit(1)
+          .minimumScaleFactor(0.6)
+          // Keeps the legends of neighboring dials apart.
+          .padding(.horizontal, 6 * scale)
           .help(note?.failure ?? "")
       }
     }
     .frame(width: diameter * Self.widthRatio)
+  }
+
+  /// Which models each side of the dial's hairline covers.
+  private var legend: String? {
+    guard case .usage(let reading, _) = status.display else { return nil }
+    return reading.dialLayout?.legend(unscoped: status.account.provider.displayName)
   }
 
   /// What a compact dial has no room for: its lead window and time left, or why it has none.

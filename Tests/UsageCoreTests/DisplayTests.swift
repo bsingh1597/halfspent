@@ -210,6 +210,7 @@ struct DisplayTests {
     #expect(claudeLayout.main.lengthCaption == "7 days")
     #expect(claudeLayout.subdials.map(\.label) == ["5h", "Fable"])
     #expect(claudeLayout.subdials.map(\.startsScope) == [false, false])
+    #expect(claudeLayout.legend(unscoped: "Claude") == nil)
 
     let codexWeekOnly = try #require(
       reading("b@example.com", [window("Week", 3, resetsInMinutes: 60, lengthInMinutes: 10080)])
@@ -262,6 +263,7 @@ struct DisplayTests {
     #expect(layout.subdials.map(\.window.title) == ["gemini-5h", "3p-weekly", "3p-5h"])
     #expect(layout.subdials.map(\.label) == ["5h", "7d", "5h"])
     #expect(layout.subdials.map(\.startsScope) == [false, true, false])
+    #expect(layout.legend(unscoped: "Antigravity") == "Gemini Models | Claude and GPT models")
     #expect(antigravity.shortLabel(of: layout.main) == "7d")
   }
 
@@ -281,6 +283,7 @@ struct DisplayTests {
     #expect(layout.main.usedPercent == 3)
     #expect(layout.subdials.map(\.label) == ["5h", "5h", "7d", "Mini"])
     #expect(layout.subdials.map(\.startsScope) == [false, true, false, false])
+    #expect(layout.legend(unscoped: "Codex") == "Codex | GPT-5.5")
   }
 
   @Test func aMainWindowIsLabelledByItsLengthEvenWhenItIsAloneInItsScope() throws {
