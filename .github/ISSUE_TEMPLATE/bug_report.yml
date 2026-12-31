@@ -30,8 +30,8 @@ body:
   - type: input
     id: cli-versions
     attributes:
-      label: Claude Code and Codex versions
-      description: The output of `claude --version` and `codex --version`.
+      label: CLI versions
+      description: The output of `claude --version`, `codex --version`, or `agy --version`, for each CLI you use.
     validations:
       required: true
   - type: input
