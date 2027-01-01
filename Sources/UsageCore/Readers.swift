@@ -3,7 +3,7 @@ import Foundation
 public struct ProviderCLI: Sendable {
   public let executableName: String
   public let homeVariable: String
-  /// Set on every run HalfSpent starts, but not in `login.command`, which the user runs.
+  /// Set on every run of the CLI, the sign-in from `login.command` included.
   public let environment: [String: String]
   public let loginArguments: [String]
   public let logoutArguments: [String]
@@ -29,11 +29,16 @@ extension Provider {
         executableName: "codex", homeVariable: "CODEX_HOME", environment: [:],
         loginArguments: ["login"], logoutArguments: ["logout"])
     case .antigravity:
-      // agy has no variable for its config folder, so the account's home is its whole HOME. Each
-      // run would otherwise start a background self-update.
+      // agy has no variable for its config folder, so the account's home is its whole HOME. That
+      // HOME has no keychain, and macOS answers each keychain write, at sign-in and at every
+      // renewal of the login, with a "Keychain Not Found" dialog that offers to reset the user's
+      // keychain. So agy keeps the login in a file. Each run would otherwise also start a
+      // background self-update.
       ProviderCLI(
         executableName: "agy", homeVariable: "HOME",
-        environment: ["AGY_CLI_DISABLE_AUTO_UPDATE": "true"],
+        environment: [
+          "AGY_CLI_DISABLE_AUTO_UPDATE": "true", "AGY_CLI_FORCE_FILE_TOKEN_STORAGE": "true",
+        ],
         loginArguments: ["login"], logoutArguments: ["logout"])
     }
   }

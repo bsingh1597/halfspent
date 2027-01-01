@@ -35,6 +35,20 @@ final class AccountHomesTests {
     #expect(permissions as? Int == 0o755)
   }
 
+  @Test func agySignsInWithItsFixedVariablesSoItNeverAsksForAKeychain() throws {
+    let account = try homes.createAccount(provider: .antigravity, existing: [])
+
+    #expect(
+      try String(contentsOf: homes.loginCommand(of: account), encoding: .utf8)
+        == """
+        export HOME='\(root.path)/antigravity-1'
+        export AGY_CLI_DISABLE_AUTO_UPDATE='true'
+        export AGY_CLI_FORCE_FILE_TOKEN_STORAGE='true'
+        agy login
+
+        """)
+  }
+
   @Test func addingSkipsAFolderAlreadyOnDiskAndLeavesItAlone() throws {
     let existing = root.appending(path: "codex-1")
     try FileManager.default.createDirectory(at: existing, withIntermediateDirectories: true)

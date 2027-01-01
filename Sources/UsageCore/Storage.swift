@@ -99,11 +99,13 @@ public struct AccountHomes: Sendable {
   @discardableResult
   public func writeLoginCommand(for account: Account) throws(StorageError) -> URL {
     let cli = account.provider.cli
-    let script = """
-      export \(cli.homeVariable)=\(shellQuoted(home(of: account).path))
-      \(([cli.executableName] + cli.loginArguments).joined(separator: " "))
-
-      """
+    let variables =
+      [(key: cli.homeVariable, value: home(of: account).path)]
+      + cli.environment.sorted { $0.key < $1.key }
+    let script =
+      (variables.map { "export \($0.key)=\(shellQuoted($0.value))" }
+      + [([cli.executableName] + cli.loginArguments).joined(separator: " "), ""])
+      .joined(separator: "\n")
     let url = loginCommand(of: account)
     try createDirectory(home(of: account), intermediate: true)
     do {

@@ -144,7 +144,7 @@ struct CLIProcessTests {
       ])
   }
 
-  @Test func agyRunsWithTheAccountsHomeAsItsHOMEAndWithoutItsUpdater() throws {
+  @Test func agyRunsWithTheAccountsHomeAsItsHOMEAndWithoutItsUpdaterOrAKeychain() throws {
     let bin = FileManager.default.temporaryDirectory
       .appending(path: "halfspent-bin-\(UUID().uuidString)")
     try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
@@ -160,6 +160,7 @@ struct CLIProcessTests {
     #expect(
       try env.invocation(of: Provider.antigravity.cli, [], home: home).environment == [
         "PATH": bin.path, "HOME": home.path, "AGY_CLI_DISABLE_AUTO_UPDATE": "true",
+        "AGY_CLI_FORCE_FILE_TOKEN_STORAGE": "true",
       ])
     #expect(
       try env.invocation(of: Provider.claude.cli, [], home: home).environment == [
