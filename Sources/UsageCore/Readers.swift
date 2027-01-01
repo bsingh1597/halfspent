@@ -3,10 +3,15 @@ import Foundation
 public struct ProviderCLI: Sendable {
   public let executableName: String
   public let homeVariable: String
-  /// Set on every run of the CLI, the sign-in from `login.command` included.
+  /// Set on every run HalfSpent starts, but not in `login.command`, which the user runs.
   public let environment: [String: String]
+  /// A sandbox profile every run of the CLI is confined to, the sign-in from `login.command`
+  /// included. Nil for a CLI that runs unconfined.
+  public let sandboxProfile: String?
   public let loginArguments: [String]
-  public let logoutArguments: [String]
+  /// Nil for a CLI that keeps its whole login inside the account's home, where deleting the home
+  /// is the sign-out.
+  public let logoutArguments: [String]?
 }
 
 extension Provider {
@@ -23,23 +28,28 @@ extension Provider {
     case .claude:
       ProviderCLI(
         executableName: "claude", homeVariable: "CLAUDE_CONFIG_DIR", environment: [:],
+        sandboxProfile: nil,
         loginArguments: ["auth", "login"], logoutArguments: ["auth", "logout"])
     case .codex:
       ProviderCLI(
         executableName: "codex", homeVariable: "CODEX_HOME", environment: [:],
+        sandboxProfile: nil,
         loginArguments: ["login"], logoutArguments: ["logout"])
     case .antigravity:
       // agy has no variable for its config folder, so the account's home is its whole HOME. That
-      // HOME has no keychain, and macOS answers each keychain write, at sign-in and at every
-      // renewal of the login, with a "Keychain Not Found" dialog that offers to reset the user's
-      // keychain. So agy keeps the login in a file. Each run would otherwise also start a
-      // background self-update.
+      // HOME has no keychain, and macOS answers a keychain write, which agy makes at sign-in and
+      // at every renewal of the login, with a "Keychain Not Found" dialog that offers to reset
+      // the user's keychain. agy reaches the keychain only through /usr/bin/security, so it runs
+      // where it cannot start that tool, and keeps the login in a file in its home as it does
+      // wherever it finds no keyring. `agy logout` fails there, because it cannot ask the
+      // keychain, and has nothing to remove outside the home. Each run would otherwise also start
+      // a background self-update.
       ProviderCLI(
         executableName: "agy", homeVariable: "HOME",
-        environment: [
-          "AGY_CLI_DISABLE_AUTO_UPDATE": "true", "AGY_CLI_FORCE_FILE_TOKEN_STORAGE": "true",
-        ],
-        loginArguments: ["login"], logoutArguments: ["logout"])
+        environment: ["AGY_CLI_DISABLE_AUTO_UPDATE": "true"],
+        sandboxProfile:
+          #"(version 1)(allow default)(deny process-exec (literal "/usr/bin/security"))"#,
+        loginArguments: ["login"], logoutArguments: nil)
     }
   }
 }

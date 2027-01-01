@@ -72,6 +72,7 @@ public struct CLIEnvironment: Sendable {
       executable: try executable(named: cli.executableName),
       arguments: arguments,
       environment: environment,
-      directory: home)
+      directory: home,
+      sandboxProfile: cli.sandboxProfile)
   }
 }

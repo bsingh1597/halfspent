@@ -241,9 +241,12 @@ private struct AccountMenu: View {
     let alert = NSAlert()
     alert.alertStyle = .warning
     alert.messageText = "Remove the \(account.provider.displayName) account \(name)?"
+    let folder = "~/.halfspent/\(account.folder)"
     alert.informativeText =
-      "\(appName) signs this account out with “\(([cli.executableName] + cli.logoutArguments).joined(separator: " "))” "
-      + "in ~/.halfspent/\(account.folder), then deletes that folder."
+      cli.logoutArguments.map {
+        "\(appName) signs this account out with “\(([cli.executableName] + $0).joined(separator: " "))” "
+          + "in \(folder), then deletes that folder."
+      } ?? "\(appName) deletes \(folder), which holds this account’s login."
     alert.addButton(withTitle: "Remove")
     alert.addButton(withTitle: "Cancel")
     NSApplication.shared.activate()

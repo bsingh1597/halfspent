@@ -131,7 +131,7 @@ struct CLIProcessTests {
       ])
     let printEnv = ProviderCLI(
       executableName: "env", homeVariable: "CLAUDE_CONFIG_DIR", environment: [:],
-      loginArguments: [], logoutArguments: [])
+      sandboxProfile: nil, loginArguments: [], logoutArguments: nil)
     let home = FileManager.default.temporaryDirectory
 
     let invocation = try env.invocation(of: printEnv, ["-0"], home: home)
@@ -144,7 +144,7 @@ struct CLIProcessTests {
       ])
   }
 
-  @Test func agyRunsWithTheAccountsHomeAsItsHOMEAndWithoutItsUpdaterOrAKeychain() throws {
+  @Test func agyRunsWithTheAccountsHomeAsItsHOMEAndWithoutItsUpdater() throws {
     let bin = FileManager.default.temporaryDirectory
       .appending(path: "halfspent-bin-\(UUID().uuidString)")
     try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
@@ -160,12 +160,36 @@ struct CLIProcessTests {
     #expect(
       try env.invocation(of: Provider.antigravity.cli, [], home: home).environment == [
         "PATH": bin.path, "HOME": home.path, "AGY_CLI_DISABLE_AUTO_UPDATE": "true",
-        "AGY_CLI_FORCE_FILE_TOKEN_STORAGE": "true",
       ])
     #expect(
       try env.invocation(of: Provider.claude.cli, [], home: home).environment == [
         "PATH": bin.path, "HOME": "/Users/someone", "CLAUDE_CONFIG_DIR": home.path,
       ])
+  }
+
+  /// `security help` only prints the tool's usage, so the run that may start it touches no
+  /// keychain.
+  @Test func agyCannotStartTheKeychainToolAndAnotherCLICan() async throws {
+    let bin = FileManager.default.temporaryDirectory
+      .appending(path: "halfspent-bin-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: bin) }
+    for provider in [Provider.claude, .antigravity] {
+      let standIn = bin.appending(path: provider.cli.executableName)
+      try Data("#!/bin/sh\n/usr/bin/security help\n".utf8).write(to: standIn)
+      try FileManager.default.setAttributes(
+        [.posixPermissions: 0o755], ofItemAtPath: standIn.path)
+    }
+    let env = CLIEnvironment(searchPath: bin.path, appEnvironment: [:])
+
+    let agy = try await CLIProcess.run(
+      env.invocation(of: Provider.antigravity.cli, [], home: bin))
+    let claude = try await CLIProcess.run(env.invocation(of: Provider.claude.cli, [], home: bin))
+
+    #expect(agy.status == 126)
+    #expect(agy.stderr.contains("/usr/bin/security: Operation not permitted"))
+    #expect(claude.status == 0)
+    #expect(claude.stdout.contains("list-keychains"))
   }
 
   @Test func missingExecutableFailsNamingTheCLIAndPath() {
