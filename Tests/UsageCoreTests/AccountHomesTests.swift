@@ -35,6 +35,18 @@ final class AccountHomesTests {
     #expect(permissions as? Int == 0o755)
   }
 
+  @Test func theLoginCommandOfAgyStartsItInItsSandbox() throws {
+    let account = try homes.createAccount(provider: .antigravity, existing: [])
+
+    #expect(
+      try String(contentsOf: homes.loginCommand(of: account), encoding: .utf8)
+        == """
+        export HOME='\(root.path)/antigravity-1'
+        /usr/bin/sandbox-exec -p '(version 1)(allow default)(deny process-exec (literal "/usr/bin/security"))' agy login
+
+        """)
+  }
+
   @Test func addingSkipsAFolderAlreadyOnDiskAndLeavesItAlone() throws {
     let existing = root.appending(path: "codex-1")
     try FileManager.default.createDirectory(at: existing, withIntermediateDirectories: true)
@@ -75,19 +87,28 @@ final class AccountHomesTests {
     #expect(saved.map { $0["folder"] } == ["claude-1", "codex-2"])
   }
 
-  @Test(arguments: Provider.allCases)
+  @Test(arguments: [Provider.claude, .codex])
   func removingSignsOutOfTheHomeThenDeletesIt(provider: Provider) async throws {
     let account = try homes.createAccount(provider: provider, existing: [])
     let home = homes.home(of: account)
 
     try await homes.removeAccount(account, env: try fakeCLI(provider, exitStatus: 0))
 
-    let logout = provider.cli.logoutArguments.joined(separator: " ")
+    let logout = try #require(provider.cli.logoutArguments).joined(separator: " ")
     #expect(try String(contentsOf: logoutLog, encoding: .utf8) == "\(home.path): \(logout)\n")
     #expect(!FileManager.default.fileExists(atPath: home.path))
   }
 
-  @Test(arguments: Provider.allCases)
+  @Test func removingAnAgyAccountDeletesItsHomeWithoutStartingAgy() async throws {
+    let account = try homes.createAccount(provider: .antigravity, existing: [])
+
+    try await homes.removeAccount(account, env: try fakeCLI(.antigravity, exitStatus: 1))
+
+    #expect(!FileManager.default.fileExists(atPath: logoutLog.path))
+    #expect(!FileManager.default.fileExists(atPath: homes.home(of: account).path))
+  }
+
+  @Test(arguments: [Provider.claude, .codex])
   func aFailedLogoutDeletesNothing(provider: Provider) async throws {
     let account = try homes.createAccount(provider: provider, existing: [])
 

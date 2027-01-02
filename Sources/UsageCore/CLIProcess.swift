@@ -5,6 +5,8 @@ struct CLIInvocation: Sendable {
   let arguments: [String]
   let environment: [String: String]
   let directory: URL
+  /// A sandbox profile the run is confined to, for a CLI that has one.
+  var sandboxProfile: String?
 
   var commandLine: String {
     ([executable.lastPathComponent] + arguments).joined(separator: " ")
@@ -26,6 +28,9 @@ struct CLIOutput: Sendable {
 }
 
 enum CLIProcess {
+  /// macOS's tool that starts a command confined to a sandbox profile.
+  static let sandboxExec = URL(filePath: "/usr/bin/sandbox-exec")
+
   /// Every CLI run gets this long, so a hung CLI cannot stall the other accounts' reads.
   static let timeout: Duration = .seconds(30)
 
@@ -100,8 +105,13 @@ enum CLIProcess {
     let process = Process()
     let stdout = Pipe()
     let stderr = Pipe()
-    process.executableURL = invocation.executable
-    process.arguments = invocation.arguments
+    if let profile = invocation.sandboxProfile {
+      process.executableURL = sandboxExec
+      process.arguments = ["-p", profile, invocation.executable.path] + invocation.arguments
+    } else {
+      process.executableURL = invocation.executable
+      process.arguments = invocation.arguments
+    }
     process.environment = invocation.environment
     process.currentDirectoryURL = invocation.directory
     process.standardInput = standardInput

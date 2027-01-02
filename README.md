@@ -89,7 +89,7 @@ Then:
 ## Add your accounts
 
 1. Click the gauge icon in the menu bar, then click **⋯** and choose **Add Claude Account**, **Add Codex Account**, or **Add Antigravity Account**.
-2. Terminal opens and starts the CLI's sign-in for that account's own folder. Sign in, in the browser, with the account you want on this dial. For Antigravity, macOS can show a message about a missing keychain. The CLI then keeps that login in the account's folder.
+2. Terminal opens and starts the CLI's sign-in for that account's own folder. Sign in, in the browser, with the account you want on this dial. For Antigravity, HalfSpent starts the CLI in a sandbox that keeps it away from your keychain, and the CLI keeps that login in a file in the account's folder.
 3. Click the refresh button, or wait for the next refresh. The dial fills in.
 
 Terminal keeps the sign-in window open after "Login successful" unless you change one setting. To have the window close by itself after a successful sign-in, open **Terminal → Settings… → Profiles**, select your profile, and in the **Shell** tab set **When the shell exits** to **Close if the shell exited cleanly**. A failed sign-in still stays open, so you can read why it failed.

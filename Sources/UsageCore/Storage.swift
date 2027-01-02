@@ -99,9 +99,10 @@ public struct AccountHomes: Sendable {
   @discardableResult
   public func writeLoginCommand(for account: Account) throws(StorageError) -> URL {
     let cli = account.provider.cli
+    let sandbox = cli.sandboxProfile.map { [CLIProcess.sandboxExec.path, "-p", shellQuoted($0)] }
     let script = """
       export \(cli.homeVariable)=\(shellQuoted(home(of: account).path))
-      \(([cli.executableName] + cli.loginArguments).joined(separator: " "))
+      \(((sandbox ?? []) + [cli.executableName] + cli.loginArguments).joined(separator: " "))
 
       """
     let url = loginCommand(of: account)
@@ -117,17 +118,20 @@ public struct AccountHomes: Sendable {
 
   /// Signs the CLI out of the account's home, then deletes the home. A failed logout deletes
   /// nothing. A missing home is recreated first, because Claude Code keys its keychain login to
-  /// the home's path and only a logout against that path removes it.
+  /// the home's path and only a logout against that path removes it. A CLI without a logout has
+  /// its whole login in the home, so only the home is deleted.
   public func removeAccount(_ account: Account, env: CLIEnvironment) async throws {
     let home = home(of: account)
     try createDirectory(home, intermediate: true)
     let cli = account.provider.cli
-    let logout = try env.invocation(of: cli, cli.logoutArguments, home: home)
-    let output = try await CLIProcess.run(logout)
-    guard output.status == 0 else {
-      throw StorageError(
-        "\(logout.commandLine) exited with status \(output.status): "
-          + excerpt(output.stderr + "\n" + output.stdout))
+    if let logoutArguments = cli.logoutArguments {
+      let logout = try env.invocation(of: cli, logoutArguments, home: home)
+      let output = try await CLIProcess.run(logout)
+      guard output.status == 0 else {
+        throw StorageError(
+          "\(logout.commandLine) exited with status \(output.status): "
+            + excerpt(output.stderr + "\n" + output.stdout))
+      }
     }
     do {
       try FileManager.default.removeItem(at: home)
